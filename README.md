@@ -20,11 +20,11 @@ Sistema con una **ESP32** que:
 
 ## Interfaz gráfica (Parcial 3)
 
-Aplicación de escritorio hecha en **Python con [Flet](https://flet.dev)**. Muestra el estado de la vaca, la leche de cada ordeño, el historial y los eventos, y envía a la ESP32 los mismos comandos MQTT que recibe el firmware.
+Aplicación de escritorio hecha en **Python con [Flet](https://flet.dev)**. Monitorea un **rebaño de hasta 5 vacas** (cada una con su collar), muestra la leche de cada ordeño, el historial y los eventos, y envía a la ESP32 los mismos comandos MQTT que recibe el firmware.
 
 En este parcial la interfaz **no está conectada a la ESP32**: los datos los genera un simulador que aplica **la misma lógica del firmware** (línea base, razón, histéresis, estabilidad de la balanza) y produce los mismos mensajes en los mismos tópicos. Para cambiarlo por la ESP32 real no hay que tocar las pantallas ([ver cómo](#de-datos-simulados-a-la-esp32-real)).
 
-![Pantalla Vaca con alerta de posible celo](docs/interfaz/vaca.png)
+![Pantalla Rebaño: cuatro vacas, una en posible celo](docs/interfaz/rebano.png)
 
 ### Cómo ejecutarla
 
@@ -43,9 +43,11 @@ python main.py
 
 **Recorrido sugerido:**
 
-1. En **Control**, elegir *Escenario de demostración*. En 3 minutos y medio la vaca pasa por Normal → Actividad alta → Posible celo → Normal, con un susto que **no** dispara una falsa alarma y un ordeño de ejemplo.
-2. Cuando aparece el posible celo, responder la alerta (confirmar, falsa alarma o silenciar).
-3. Revisar **Historial** y **Eventos**, y probar los comandos de **Control** (umbral, tara, calibración, buzzer).
+1. En **Rebaño**, registrar una o dos vacas más (por ejemplo «Lola»). Cada una calibra su propia línea base en 30 s.
+2. En **Control**, elegir *Escenario de demostración*. En 3 minutos y medio la vaca pasa por Normal → Actividad alta → Posible celo → Normal, con un susto que **no** dispara una falsa alarma y un ordeño de ejemplo.
+   El escenario se aplica a la vaca que esté seleccionada en la barra superior.
+3. Cuando aparece el posible celo, responder la alerta (confirmar, falsa alarma o silenciar). El diálogo dice qué vaca es.
+4. Revisar **Historial** (se puede filtrar por vaca) y **Eventos**, y probar los comandos de **Control** (umbral, tara, calibración, buzzer).
 
 El *reloj de la simulación* (×1, ×2, ×5 y ×10) acelera el tiempo para no esperar.
 
@@ -61,38 +63,54 @@ Luego, en el celular, abrir `http://IP_DEL_PC:8550` (la IP aparece con `ipconfig
 
 | Sección | Qué muestra |
 |---|---|
-| **Vaca** | Semáforo del estado, actividad, línea base, razón y umbral; gráfica de actividad por ventana con los umbrales; movimiento instantáneo; medidor de qué tan lejos está cada umbral. |
+| **Rebaño** | Una tarjeta por vaca con su estado, razón, línea base y leche de hoy; registro de vacas nuevas (hasta 5) con validación del nombre; quitar una vaca (sus ordeños se conservan). |
+| **Vaca** | La vaca seleccionada: semáforo del estado, actividad, línea base, razón y umbral; gráfica de actividad por ventana con los umbrales; movimiento instantáneo; medidor de qué tan lejos está cada umbral. |
 | **Leche** | Balde con la leche en vivo, gráfica de estabilidad del peso (regla máx − mín < 20 g) y ordeños de hoy. |
-| **Historial** | Tabla de ordeños con filtros por periodo y origen, resumen, litros por día de la última semana, alertas respondidas y exportación a CSV. |
+| **Historial** | Tabla de ordeños con filtros por periodo, vaca y origen, resumen, litros por día de la última semana, alertas respondidas y exportación a CSV. |
 | **Eventos** | Alertas, comandos, ordeños y conexión, con filtro y búsqueda; pestaña con los mensajes MQTT (tópico y JSON). |
 | **Control** | Simulación de los sensores (modo manual o escenario) y los 5 comandos a la ESP32, con validación de cada campo. |
 
-Además, en todas las pantallas hay una **barra de estado** (origen de los datos, conexión con la ESP32, tiempo simulado) y, si hay un posible celo, un **banner rojo** con el botón para silenciar el buzzer.
+Además, en todas las pantallas hay una **barra de estado** con el **selector de la vaca activa**, el origen de los datos, la conexión con la ESP32 y el tiempo simulado. Si alguna vaca está en posible celo aparece un **banner rojo** que dice cuál (o cuántas), con el botón para silenciar el buzzer.
 
 <table>
   <tr>
     <td width="50%"><b>Alerta de posible celo</b><br><img src="docs/interfaz/alerta.png" alt="Diálogo de posible celo"></td>
-    <td width="50%"><b>Leche</b><br><img src="docs/interfaz/leche.png" alt="Pantalla Leche"></td>
+    <td width="50%"><b>Vaca seleccionada</b><br><img src="docs/interfaz/vaca.png" alt="Pantalla Vaca"></td>
   </tr>
   <tr>
+    <td><b>Leche</b><br><img src="docs/interfaz/leche.png" alt="Pantalla Leche"></td>
     <td><b>Historial</b><br><img src="docs/interfaz/historial.png" alt="Pantalla Historial"></td>
-    <td><b>Eventos</b><br><img src="docs/interfaz/eventos.png" alt="Pantalla Eventos"></td>
   </tr>
   <tr>
+    <td><b>Eventos</b><br><img src="docs/interfaz/eventos.png" alt="Pantalla Eventos"></td>
     <td><b>Control</b><br><img src="docs/interfaz/control.png" alt="Pantalla Control"></td>
-    <td><b>En el celular</b><br>
-      <img src="docs/interfaz/celular_vaca.png" width="48%" alt="Vaca en el celular">
-      <img src="docs/interfaz/celular_historial.png" width="48%" alt="Historial en el celular">
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><b>En el celular</b><br>
+      <img src="docs/interfaz/celular_vaca.png" width="30%" alt="Vaca en el celular">
+      <img src="docs/interfaz/celular_historial.png" width="30%" alt="Historial en el celular">
     </td>
   </tr>
 </table>
+
+### Escalabilidad: varias vacas
+
+El sistema empezó con una sola vaca (la del prototipo físico) y se escaló a un **rebaño de hasta 5** sin cambiar la lógica de detección:
+
+- **Clase `Vaca`** (`modelo/vaca.py`): todo lo que es de cada animal (su `MonitorActividad`, su comportamiento, su alarma y sus tópicos MQTT). El simulador guarda una **lista** de objetos `Vaca` y en cada paso de 100 ms recorre la lista.
+- **Cada vaca aprende su propia línea base**: cada una se mueve un poco distinto, y la razón se calcula contra *su* actividad normal.
+- **Tópicos por vaca**: cada collar publica en su rama (`utp_prog2_rt/celo/vaca01/estado`, `.../vaca02/estado`…) y el umbral se configura por vaca. La balanza es una sola: es la estación de ordeño, y cada ordeño queda a nombre de la vaca seleccionada.
+- **Registro validado**: nombre obligatorio, de 2 a 20 caracteres, solo letras, números, espacios o guiones, y sin repetir. El modelo vuelve a validar, igual que con los comandos. Los identificadores no se reutilizan, para que los ordeños de una vaca que salió no se mezclen con los de una nueva.
+- **Alertas por vaca**: si dos vacas entran en celo a la vez, el banner las nombra y se muestra un diálogo por cada una, uno después del otro.
+- El máximo está en `config.MAX_VACAS`: subirlo es cambiar un número.
 
 ### Arquitectura de la interfaz
 
 ```mermaid
 flowchart LR
+    VACAS["Lista de Vaca<br/>(hasta 5 collares)"] --> SIM
     SIM["SimuladorSistema<br/>(modelo)"] -->|"estado(): diccionario"| APP["AplicacionMonitor<br/>ciclo cada 0.5 s"]
-    APP -->|"actualizar(datos)"| V["Vista visible<br/>Vaca, Leche, Historial,<br/>Eventos o Control"]
+    APP -->|"actualizar(datos)"| V["Vista visible<br/>Rebaño, Vaca, Leche,<br/>Historial, Eventos o Control"]
     APP --> COM["Barra de estado,<br/>banner y diálogo de alarma"]
     V -->|"ejecutar_comando(tópico, mensaje)"| SIM
 ```
@@ -106,13 +124,13 @@ flowchart LR
 
 | Concepto | Dónde |
 |---|---|
-| Herencia | `VistaBase` arma el encabezado y la columna con scroll; las 5 pantallas heredan de ella y sobrescriben `construir()`. |
+| Herencia | `VistaBase` arma el encabezado y la columna con scroll; las 6 pantallas heredan de ella y sobrescriben `construir()`. |
 | Polimorfismo | La aplicación llama a `vista.actualizar(datos)` sin saber qué pantalla es; cada una se actualiza a su manera. |
-| Composición | Componentes reutilizables: `TarjetaDato`, `Chip`, `SemaforoVisual`, `GraficaLineas`, `GraficaBarras`, `IndicadorBalde`, `BannerAlarma`, `MedidorRazon`… |
-| Callbacks | `notificar` y `al_cambiar` en las vistas; `al_silenciar` en el banner; `al_ver_origen` y `al_cambiar_conexion` en la barra de estado. |
+| Composición | El simulador tiene una lista de `Vaca`, y cada `Vaca` tiene su `MonitorActividad`. Componentes reutilizables: `TarjetaDato`, `TarjetaVaca`, `SelectorVaca`, `Chip`, `SemaforoVisual`, `GraficaLineas`, `GraficaBarras`, `IndicadorBalde`, `BannerAlarma`, `MedidorRazon`… |
+| Callbacks | `notificar` y `al_cambiar` en las vistas; `al_ver_vaca` en Rebaño; `al_silenciar` en el banner; `al_ver_origen`, `al_cambiar_conexion` y `al_elegir_vaca` en la barra de estado. |
 | Eventos | `on_click`, `on_change` (validación mientras se escribe), `on_submit` (Enter), `on_select`, `on_resize`. |
 
-**Validación de entradas** (`validacion.py`): campo vacío, letras, NaN o infinito y rango permitido. Acepta coma decimal (`1,8`). El error se muestra debajo del campo y el botón de enviar queda deshabilitado mientras el valor no sea válido.
+**Validación de entradas** (`validacion.py`): `validar_decimal` revisa campo vacío, letras, NaN o infinito y rango permitido, y acepta coma decimal (`1,8`); `validar_nombre` revisa el nombre de una vaca nueva (largo, caracteres y que no se repita). El error se muestra debajo del campo y el botón de enviar queda deshabilitado mientras el valor no sea válido.
 
 ### Estructura del código
 
@@ -121,18 +139,20 @@ interfaz/
 ├── main.py              Punto de entrada: ft.run(main)
 ├── app.py               AplicacionMonitor: ventana, navegación adaptable, ciclo periódico, alarma
 ├── config.py            Colores, tiempos, umbrales y tópicos MQTT (los mismos del firmware)
-├── validacion.py        validar_decimal(): revisa lo que escribe el usuario
+├── validacion.py        validar_decimal() y validar_nombre(): revisan lo que escribe el usuario
 ├── exportacion.py       exportar_csv(): guarda los ordeños para Excel
 ├── requirements.txt     flet y flet-charts 1.1.2
 ├── modelo/
 │   ├── actividad.py     MonitorActividad (misma lógica del firmware, con histéresis)
 │   ├── balanza.py       BalanzaSimulada (tara, calibración, estabilidad, ruido al verter)
-│   └── simulador.py     SimuladorSistema: fuente única de datos de la interfaz
+│   ├── vaca.py          Vaca: el collar de cada animal (monitor, comportamiento, tópicos)
+│   └── simulador.py     SimuladorSistema: el rebaño, la balanza y los comandos
 ├── vistas/
 │   ├── base.py          VistaBase: clase padre de todas las pantallas
-│   └── vaca.py, leche.py, historial.py, eventos.py, control.py
-└── componentes/         tarjetas.py, semaforo.py, graficas.py, balde.py,
-                         alarma.py, barra_estado.py, escenario.py, medidor.py
+│   └── rebano.py, vaca.py, leche.py, historial.py, eventos.py, control.py
+└── componentes/         tarjetas.py, tarjeta_vaca.py, selector_vaca.py, semaforo.py,
+                         graficas.py, balde.py, alarma.py, barra_estado.py,
+                         escenario.py, medidor.py
 ```
 
 Para cambiar un umbral, un color o un tiempo, solo se edita `interfaz/config.py`.
@@ -149,7 +169,7 @@ self.simulador = ClienteMQTT("broker.hivemq.com", 1883)      # integración
 
 `ClienteMQTT` (por ejemplo, con la librería `paho-mqtt`):
 
-1. Se suscribe a `utp_prog2_rt/#` y, en cada mensaje, guarda el último valor de cada tópico: actividad, estado, peso, registro y conexión.
+1. Se suscribe a `utp_prog2_rt/#` y, en cada mensaje, guarda el último valor de cada tópico: actividad y estado **de cada vaca** (`celo/vaca01/…`, `celo/vaca02/…`), peso, registro y conexión.
 2. `estado()` arma el mismo diccionario con esos valores y acumula los ordeños, los eventos y los mensajes.
 3. `ejecutar_comando()` publica el mensaje en el tópico del comando.
 4. `avanzar()` deja de hacer algo: el tiempo lo lleva la ESP32.
@@ -160,6 +180,7 @@ Las pantallas, los componentes y la validación no cambian.
 
 - **Escala de tiempo:** se usan ventanas de 10 s y 30 s de calibración para poder hacer la demostración. En una finca real el celo se detecta comparando horas o días contra la línea base.
 - **Datos en memoria:** los ordeños y eventos se pierden al cerrar la aplicación; el historial se puede exportar a CSV (`interfaz/exportes/`). La aplicación trae 10 ordeños de ejemplo de los días anteriores para que el historial no arranque vacío.
+- **Una balanza para todo el rebaño:** es la estación de ordeño; el ordeño queda a nombre de la vaca seleccionada al presionar el pulsador. En una finca real se identificaría la vaca con un lector RFID.
 - **Modo manual y escenario:** existen para la demostración. Un producto real funcionaría solo, con los datos del collar.
 - **En modo web,** cada navegador que abre la aplicación tiene su propio simulador. Con MQTT real, todos verían la misma ESP32.
 
