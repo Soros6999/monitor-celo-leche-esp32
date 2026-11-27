@@ -132,12 +132,19 @@ INTERVALOS_PUBLICACION_MS = [1000, 2000, 5000, 10000]
 # en la integración final los usará el cliente MQTT real.
 # ---------------------------------------------------------------
 PREFIJO = "utp_prog2_rt"
-TOPICO_ACTIVIDAD = PREFIJO + "/celo/vaca01/actividad"
-TOPICO_ESTADO = PREFIJO + "/celo/vaca01/estado"
+
+
+def topico_vaca(identificador, sufijo):
+    """Cada collar publica en su propia rama: .../celo/vaca01/..., .../celo/vaca02/..."""
+    return f"{PREFIJO}/celo/vaca{identificador}/{sufijo}"
+
+
+TOPICO_ACTIVIDAD = topico_vaca("01", "actividad")
+TOPICO_ESTADO = topico_vaca("01", "estado")
 TOPICO_PESO = PREFIJO + "/leche/balanza/peso"
 TOPICO_REGISTRO = PREFIJO + "/leche/balanza/registro"
 TOPICO_CONEXION = PREFIJO + "/sistema/esp32/conexion"
-TOPICO_CFG_UMBRAL = PREFIJO + "/celo/vaca01/config/umbral"
+TOPICO_CFG_UMBRAL = topico_vaca("01", "config/umbral")
 TOPICO_CFG_MUESTREO = PREFIJO + "/celo/vaca01/config/muestreo"
 TOPICO_CMD_TARA = PREFIJO + "/leche/balanza/cmd/tara"
 TOPICO_CMD_CALIBRAR = PREFIJO + "/leche/balanza/cmd/calibrar"

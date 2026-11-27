@@ -7,22 +7,26 @@
 #   - "publica" los mismos mensajes JSON en los mismos tópicos MQTT,
 #   - y obedece los mismos 5 comandos.
 #
+# Maneja un REBAÑO: una lista de objetos Vaca (modelo/vaca.py), cada uno con
+# su collar, su línea base y sus tópicos. La balanza es una sola porque es la
+# estación de ordeño que comparten todas las vacas.
+#
 # Tiene dos modos:
 #   - MANUAL: el usuario elige el comportamiento de la vaca y la carga del
 #     balde; se mantienen hasta que él los cambie.
-#   - ESCENARIO: una demostración de 4 fases que se ejecuta UNA sola vez.
+#   - ESCENARIO: una demostración de 4 fases que se ejecuta UNA sola vez
+#     sobre la vaca que esté seleccionada al iniciarlo.
 #
 # Las vistas solo usan estado() y ejecutar_comando(). En la integración
 # final este simulador se cambia por un cliente MQTT real sin tocar las pantallas.
 
 import json
-import math
 import random
 from datetime import datetime, timedelta
 
 import config
-from modelo.actividad import MonitorActividad
 from modelo.balanza import BalanzaSimulada
+from modelo.vaca import Vaca
 
 
 class Evento:
@@ -37,11 +41,9 @@ class Evento:
 class SimuladorSistema:
 
     def __init__(self):
-        self.monitor = MonitorActividad(
-            config.VENTANA_ACTIVIDAD_S, config.VENTANAS_CALIBRACION,
-            config.ALFA_LINEA_BASE, config.UMBRAL_ACTIVIDAD_ALTA,
-            config.UMBRAL_CELO, config.LINEA_BASE_MINIMA, config.MARGEN_HISTERESIS,
-        )
+        # El rebaño empieza con la vaca 01, la del prototipo físico
+        self.vacas = [Vaca("01", "Vaca 01")]
+        self.id_seleccionada = "01"       # Vaca que muestran las pantallas
         self.balanza = BalanzaSimulada(
             config.FACTOR_CALIBRACION, config.DENSIDAD_LECHE,
             config.MUESTRAS_ESTABILIDAD, config.TOLERANCIA_ESTABLE_KG,
@@ -50,28 +52,19 @@ class SimuladorSistema:
         self.tiempo = 0.0                 # Segundos simulados desde el arranque
         self.velocidad = 1                # Multiplicador del RELOJ (no del movimiento)
         self.conectado = True
-        self.buzzer_silenciado = False
         self.intervalo_publicacion_ms = config.INTERVALO_PUBLICACION_MS
         self._acumulado_publicacion = 0.0
         self._acumulado_muestra = 0.0
 
-        # Comportamiento de la vaca
         self.modo = config.MODO_MANUAL
-        self.comportamiento = "reposo"
-        self.movimiento = config.COMPORTAMIENTOS["reposo"][1]   # g extra
+        self.espontaneos = False          # Picos cortos y variación lenta (en todas las vacas)
 
-        # Movimientos espontáneos (picos cortos y variación lenta)
-        self.espontaneos = False
-        self._pico_restante = 0.0
-        self._pico_intensidad = 0.0
-        self.picos = 0                    # Cuántos picos han ocurrido
-
-        # Escenario
+        # Escenario (se aplica a una vaca)
+        self.vaca_escenario = None
         self.tiempo_escenario = 0.0
         self.fase = 0
         self._ordeno_escenario = False
 
-        self.movimientos = []             # Últimas muestras instantáneas (gráfica)
         self.lecturas_kg = []             # Últimas lecturas de la balanza (gráfica de estabilidad)
         self.registros = []               # Ordeños: lista de diccionarios
         self.eventos = []                 # Lista de Evento
@@ -82,6 +75,17 @@ class SimuladorSistema:
         self.registrar_evento(config.EVENTO_SISTEMA, "Sistema iniciado con datos simulados")
         self.registrar_evento(config.EVENTO_CONEXION, "Conectado al broker (simulado)")
         self._publicar(config.TOPICO_CONEXION, "conectado")
+
+    # =============================================================
+    # Vacas del rebaño
+    # =============================================================
+    @property
+    def vaca(self):
+        """La vaca seleccionada: la que muestran las pantallas Vaca y Control."""
+        return self.buscar_vaca(self.id_seleccionada) or self.vacas[0]
+
+    def buscar_vaca(self, identificador):
+        return next((v for v in self.vacas if v.id == identificador), None)
 
     # =============================================================
     # Avance del tiempo
@@ -100,25 +104,18 @@ class SimuladorSistema:
         if self.modo == config.MODO_ESCENARIO:
             self._avanzar_escenario(dt)
 
-        self._actualizar_picos(dt)
+        # Tareas 1 y 3 del firmware, en el collar de CADA vaca: leer el
+        # acelerómetro y, al cerrar la ventana, evaluar el estado y publicar
+        for vaca in self.vacas:
+            cerro_ventana, estado_anterior = vaca.paso(dt, self.tiempo, self.espontaneos)
+            if cerro_ventana:
+                self._al_cerrar_ventana(vaca, estado_anterior)
 
-        # Tarea 1 del firmware: leer el acelerómetro
-        ax, ay, az = self._leer_acelerometro()
-        self.monitor.agregar_muestra(ax, ay, az)
-        self.movimientos.append(self.monitor.ultimo_movimiento)
-        if len(self.movimientos) > config.MUESTRAS_EN_GRAFICA:
-            self.movimientos.pop(0)
-
-        # Tarea 2: leer la balanza
+        # Tarea 2: leer la balanza (una sola, compartida)
         self.balanza.actualizar()
         self.lecturas_kg.append(self.balanza.lecturas[-1])
         if len(self.lecturas_kg) > config.LECTURAS_EN_GRAFICA:
             self.lecturas_kg.pop(0)
-
-        # Tarea 3: al cerrar la ventana, evaluar el estado y publicar
-        estado_anterior = self.monitor.estado
-        if self.monitor.avanzar(dt):
-            self._al_cerrar_ventana(estado_anterior)
 
         # Tarea 4: publicar el peso cada intervalo
         self._acumulado_publicacion += dt * 1000
@@ -130,82 +127,48 @@ class SimuladorSistema:
                 "estable": self.balanza.es_estable(),
             })
 
-    def _al_cerrar_ventana(self, estado_anterior):
-        m = self.monitor
+    def _al_cerrar_ventana(self, vaca, estado_anterior):
+        m = vaca.monitor
         if m.calibrando:
             return
-        self._publicar(config.TOPICO_ACTIVIDAD, {
+        self._publicar(vaca.topico("actividad"), {
             "actividad": round(m.actividad, 4),
             "linea_base": round(m.linea_base, 4),
             "razon": round(m.razon, 2),
         })
-        self._publicar(config.TOPICO_ESTADO, {"estado": m.estado, "umbral": m.umbral_celo})
+        self._publicar(vaca.topico("estado"), {"estado": m.estado, "umbral": m.umbral_celo})
 
         if estado_anterior == config.ESTADO_CALIBRANDO:
             self.registrar_evento(config.EVENTO_SISTEMA,
-                                  f"Línea base calibrada: {m.linea_base:.4f} g")
+                                  f"{vaca.etiqueta}: línea base calibrada en {m.linea_base:.4f} g")
         elif m.estado != estado_anterior:
             nombre = config.NOMBRE_ESTADO[m.estado]
             tipo = config.EVENTO_ALERTA if m.estado != config.ESTADO_NORMAL else config.EVENTO_SISTEMA
-            self.registrar_evento(tipo, f"Estado de la vaca: {nombre} (razón {m.razon:.2f})")
+            self.registrar_evento(tipo, f"{vaca.etiqueta}: {nombre} (razón {m.razon:.2f})")
+            if m.estado == config.ESTADO_CELO:
+                vaca.alerta_pendiente = True      # La interfaz debe avisar de esta vaca
         # La alarma vuelve a sonar en un nuevo episodio de celo
         if m.estado != config.ESTADO_CELO:
-            self.buzzer_silenciado = False
-
-    # =============================================================
-    # Sensor simulado
-    # =============================================================
-    def _leer_acelerometro(self):
-        """Gravedad (0, 0, 1 g) más un movimiento aleatorio de la intensidad actual.
-
-        Al caminar, el collar se mueve sobre todo de arriba abajo; por eso el
-        movimiento va casi vertical (inclinación entre 0.7 y 1) y su tamaño
-        varía alrededor de la intensidad elegida (entre 40 % y 160 %).
-        """
-        extra = self._movimiento_efectivo() * random.uniform(0.4, 1.6)
-        angulo = random.uniform(0, 2 * math.pi)
-        inclinacion = random.choice((-1, 1)) * random.uniform(0.7, 1.0)
-        horizontal = math.sqrt(1 - inclinacion ** 2)
-        ax = extra * math.cos(angulo) * horizontal
-        ay = extra * math.sin(angulo) * horizontal
-        az = 1.0 + extra * inclinacion
-        return ax, ay, az
-
-    def _movimiento_efectivo(self):
-        """Movimiento base, con variación lenta y picos si están activados."""
-        if self._pico_restante > 0:
-            return self._pico_intensidad
-        if self.espontaneos:
-            return self.movimiento * (1 + config.VARIACION_LENTA * math.sin(self.tiempo / 37))
-        return self.movimiento
-
-    def _actualizar_picos(self, dt):
-        if self._pico_restante > 0:
-            self._pico_restante -= dt
-            return
-        if self.espontaneos and random.random() < config.PROBABILIDAD_PICO:
-            self.provocar_pico()
+            vaca.buzzer_silenciado = False
+            vaca.alerta_pendiente = False
 
     def provocar_pico(self, duracion=None, intensidad=None):
-        """Un movimiento brusco y corto: un susto, un empujón, una carrera breve."""
-        self._pico_restante = duracion or random.uniform(*config.DURACION_PICO_S)
-        self._pico_intensidad = intensidad or random.uniform(*config.INTENSIDAD_PICO_G)
-        self.picos += 1
+        """Un susto en la vaca seleccionada (botón de la pantalla Control)."""
+        self.vaca.provocar_pico(duracion, intensidad)
 
     # =============================================================
     # Modo manual
     # =============================================================
-    def fijar_comportamiento(self, clave):
+    def fijar_comportamiento(self, clave, vaca=None):
         """Reposo / Inquieta / En celo. Se mantiene hasta que se cambie."""
-        self.comportamiento = clave
-        self.movimiento = config.COMPORTAMIENTOS[clave][1]
+        vaca = vaca or self.vaca
+        vaca.fijar_comportamiento(clave)
         nombre = config.COMPORTAMIENTOS[clave][0]
-        self.registrar_evento(config.EVENTO_SISTEMA, f"Simulación: la vaca pasa a «{nombre}»")
+        self.registrar_evento(config.EVENTO_SISTEMA, f"Simulación: {vaca.etiqueta} pasa a «{nombre}»")
 
     def fijar_movimiento(self, g):
-        """Ajuste fino del movimiento (deslizador)."""
-        self.movimiento = max(0.0, min(g, config.MOVIMIENTO_MAXIMO))
-        self.comportamiento = "personalizado"
+        """Ajuste fino del movimiento de la vaca seleccionada (deslizador)."""
+        self.vaca.fijar_movimiento(g)
 
     def fijar_carga(self, kg):
         self.balanza.fijar_carga(kg)
@@ -223,24 +186,24 @@ class SimuladorSistema:
     # Escenario de demostración
     # =============================================================
     def iniciar_escenario(self):
+        self.vaca_escenario = self.vaca   # El escenario se aplica a la vaca seleccionada
         self.modo = config.MODO_ESCENARIO
         self.tiempo_escenario = 0.0
         self.fase = 0
         self._ordeno_escenario = False
         self._aplicar_fase()
-        self.registrar_evento(config.EVENTO_SISTEMA, "Escenario de demostración iniciado")
+        self.registrar_evento(config.EVENTO_SISTEMA,
+                              f"Escenario de demostración iniciado con {self.vaca_escenario.etiqueta}")
 
     def detener_escenario(self, terminado=False):
         self.modo = config.MODO_MANUAL
-        self.fijar_comportamiento("reposo")
+        self.fijar_comportamiento("reposo", self.vaca_escenario)
         self.balanza.fijar_carga(0)
         texto = "Escenario de demostración terminado" if terminado else "Escenario detenido: modo manual"
         self.registrar_evento(config.EVENTO_SISTEMA, texto)
 
     def _aplicar_fase(self):
-        clave = config.ESCENARIO[self.fase][1]
-        self.comportamiento = clave
-        self.movimiento = config.COMPORTAMIENTOS[clave][1]
+        self.vaca_escenario.fijar_comportamiento(config.ESCENARIO[self.fase][1])
 
     def _avanzar_escenario(self, dt):
         self.tiempo_escenario += dt
@@ -257,7 +220,7 @@ class SimuladorSistema:
         t = self.tiempo_escenario
         # A los 45 s la vaca se asusta: un pico corto que NO debe dar alarma
         if 45 <= t < 45 + dt * 1.5 and self.fase == 0:
-            self.provocar_pico(duracion=1.5, intensidad=0.28)
+            self.vaca_escenario.provocar_pico(duracion=1.5, intensidad=0.28)
             self.registrar_evento(config.EVENTO_SISTEMA, "Escenario: la vaca se asusta y corre un momento")
         # Un ordeño durante la primera fase, para mostrar la balanza
         if 15 <= t < 45:
@@ -265,7 +228,7 @@ class SimuladorSistema:
         elif t >= 55:
             self.balanza.fijar_carga(0)
         if 40 <= t < 50 and not self._ordeno_escenario:
-            if self.registrar_ordeno(origen="escenario")[0]:
+            if self.registrar_ordeno(origen="escenario", vaca=self.vaca_escenario)[0]:
                 self._ordeno_escenario = True
 
     def info_escenario(self):
@@ -276,6 +239,7 @@ class SimuladorSistema:
         total = sum(f[2] for f in config.ESCENARIO)
         nombre, _, _, descripcion = config.ESCENARIO[self.fase]
         return {
+            "vaca": self.vaca_escenario.etiqueta,
             "fase": self.fase,
             "total_fases": len(config.ESCENARIO),
             "nombre": nombre,
@@ -295,11 +259,12 @@ class SimuladorSistema:
         if not self.conectado:
             return False, "Sin conexión con la ESP32: el comando no se pudo enviar"
 
-        if topico == config.TOPICO_CFG_UMBRAL:
+        vaca = self._vaca_del_topico(topico, "config/umbral")
+        if vaca:
             valor = float(mensaje)
-            if not self.monitor.cambiar_umbral_celo(valor):
-                return False, f"Umbral rechazado: debe ser mayor que {self.monitor.umbral_alta}"
-            texto = f"Umbral de celo cambiado a {valor:.2f}"
+            if not vaca.monitor.cambiar_umbral_celo(valor):
+                return False, f"Umbral rechazado: debe ser mayor que {vaca.monitor.umbral_alta}"
+            texto = f"{vaca.etiqueta}: umbral de celo cambiado a {valor:.2f}"
         elif topico == config.TOPICO_CFG_MUESTREO:
             valor = int(mensaje)
             if valor < 500:
@@ -315,19 +280,27 @@ class SimuladorSistema:
                 return False, "Calibración rechazada: ponga el peso conocido sobre la balanza"
             texto = f"Balanza calibrada con {peso:.2f} kg (factor {self.balanza.factor:.1f})"
         elif topico == config.TOPICO_CMD_BUZZER:
-            self.buzzer_silenciado = (mensaje == "silenciar")
-            texto = "Buzzer silenciado" if self.buzzer_silenciado else "Buzzer activado"
+            silenciar = (mensaje == "silenciar")
+            for v in self.vacas:
+                v.buzzer_silenciado = silenciar
+            texto = "Buzzer silenciado" if silenciar else "Buzzer activado"
         else:
             return False, "Comando desconocido"
 
         self.registrar_evento(config.EVENTO_COMANDO, texto)
         return True, texto
 
+    def _vaca_del_topico(self, topico, sufijo):
+        """¿El tópico es el de alguna vaca? Ej.: .../celo/vaca02/config/umbral -> vaca 02."""
+        return next((v for v in self.vacas if v.topico(sufijo) == topico), None)
+
     # =============================================================
     # Acciones que no existen como comando MQTT
     # =============================================================
-    def registrar_ordeno(self, origen="pulsador"):
-        """Equivale a presionar el pulsador de la balanza."""
+    def registrar_ordeno(self, origen="pulsador", vaca=None):
+        """Equivale a presionar el pulsador de la balanza. El ordeño queda a
+        nombre de la vaca seleccionada (o de la que se indique)."""
+        vaca = vaca or self.vaca
         if not self.balanza.es_estable() or self.balanza.litros() <= 0.05:
             return False, "No se registró: el peso no está estable o el balde está vacío"
         litros = self.balanza.litros()
@@ -337,34 +310,47 @@ class SimuladorSistema:
             "litros": round(litros, 2),
             "kg": round(self.balanza.peso_kg(), 2),
             "origen": origen,
+            "vaca": vaca.id,
+            "nombre_vaca": vaca.nombre,
         }
         self.registros.append(registro)
         self._publicar(config.TOPICO_REGISTRO, {
             "ordeno": registro["ordeno"],
+            "vaca": vaca.id,
             "litros": registro["litros"],
             "total": round(sum(r["litros"] for r in self.registros), 2),
         })
-        texto = f"Ordeño #{registro['ordeno']} registrado: {registro['litros']:.2f} L"
+        texto = f"Ordeño #{registro['ordeno']} de {vaca.etiqueta}: {registro['litros']:.2f} L"
         if origen == "escenario":
             texto += " (escenario)"
         self.registrar_evento(config.EVENTO_ORDENO, texto)
         return True, texto
 
-    def responder_alerta(self, respuesta):
-        """Lo que el ganadero responde a la alerta de posible celo."""
+    def responder_alerta(self, respuesta, identificador=None):
+        """Lo que el ganadero responde a la alerta de posible celo de una vaca."""
+        vaca = self.buscar_vaca(identificador) or self.vaca
         textos = {
-            "confirmar": "Celo confirmado por el ganadero (observado)",
-            "falsa": "Alerta marcada como falsa alarma por el ganadero",
+            "confirmar": "celo confirmado por el ganadero (observado)",
+            "falsa": "alerta marcada como falsa alarma por el ganadero",
         }
-        self.registrar_evento(config.EVENTO_ALERTA, textos[respuesta])
+        self.registrar_evento(config.EVENTO_ALERTA, f"{vaca.etiqueta}: {textos[respuesta]}")
         # Se guarda también como dato (no solo como texto) para el historial
         self.respuestas.append({
             "fecha": datetime.now(),
             "respuesta": respuesta,
-            "razon": round(self.monitor.razon, 2),
+            "razon": round(vaca.monitor.razon, 2),
+            "vaca": vaca.id,
+            "nombre_vaca": vaca.nombre,
         })
-        if not self.buzzer_silenciado:
-            self.buzzer_silenciado = True
+        vaca.buzzer_silenciado = True
+        vaca.alerta_pendiente = False
+
+    def posponer_alerta(self, identificador=None):
+        """«Silenciar y revisar luego»: calla el buzzer de esa vaca sin responder."""
+        vaca = self.buscar_vaca(identificador) or self.vaca
+        vaca.buzzer_silenciado = True
+        vaca.alerta_pendiente = False
+        self.registrar_evento(config.EVENTO_ALERTA, f"{vaca.etiqueta}: alerta silenciada para revisar luego")
 
     def cambiar_conexion(self, conectado):
         if conectado == self.conectado:
@@ -408,28 +394,43 @@ class SimuladorSistema:
                     "litros": litros,
                     "kg": round(litros * config.DENSIDAD_LECHE, 2),
                     "origen": "ejemplo",
+                    "vaca": "01",
+                    "nombre_vaca": "Vaca 01",
                 })
 
     # =============================================================
     # Estado completo para las vistas
     # =============================================================
     def estado(self):
-        """Fotografía del sistema que reciben las pantallas en actualizar()."""
-        m, b = self.monitor, self.balanza
-        alarma = m.estado == config.ESTADO_CELO
+        """Fotografía del sistema que reciben las pantallas en actualizar().
+
+        Las claves de actividad (estado, razón, línea base...) son las de la
+        vaca SELECCIONADA, igual que antes: así las pantallas que muestran una
+        sola vaca no tuvieron que cambiar. "vacas" trae el resumen de todo el rebaño.
+        """
+        v, b = self.vaca, self.balanza
+        m = v.monitor
+        en_celo = [x for x in self.vacas if x.monitor.estado == config.ESTADO_CELO]
+        pendiente = next((x for x in self.vacas if x.alerta_pendiente), None)
+        hoy = datetime.now().date()
         return {
             "tiempo": self.tiempo,
             "velocidad": self.velocidad,
             "conectado": self.conectado,
+            # Rebaño
+            "vaca": {"id": v.id, "nombre": v.nombre, "etiqueta": v.etiqueta},
+            "vacas": [x.resumen(sum(r["litros"] for r in self.registros
+                                    if r["vaca"] == x.id and r["fecha"].date() == hoy))
+                      for x in self.vacas],
             # Simulación
             "modo": self.modo,
-            "comportamiento": self.comportamiento,
-            "movimiento_simulado": self.movimiento,
+            "comportamiento": v.comportamiento,
+            "movimiento_simulado": v.movimiento,
             "espontaneos": self.espontaneos,
-            "en_pico": self._pico_restante > 0,
-            "picos": self.picos,
+            "en_pico": v.en_pico,
+            "picos": v.picos,
             "escenario": self.info_escenario(),
-            # Actividad
+            # Actividad de la vaca seleccionada
             "estado": m.estado,
             "motivo": m.motivo,
             "actividad": m.actividad,
@@ -444,7 +445,7 @@ class SimuladorSistema:
             "segundos_para_evaluar": m.segundos_para_evaluar(),
             "muestras_ventana": m.muestras,
             "ventanas": list(m.ventanas),
-            "movimientos": list(self.movimientos),
+            "movimientos": list(v.movimientos),
             # Balanza
             "kg": b.peso_kg(),
             "litros": b.litros(),
@@ -454,10 +455,13 @@ class SimuladorSistema:
             "lecturas_kg": list(self.lecturas_kg),
             "tolerancia_kg": b.tolerancia,
             "ultimas_lecturas": list(b.lecturas),
-            # Alarma
-            "alarma": alarma,
-            "buzzer_sonando": alarma and not self.buzzer_silenciado,
-            "buzzer_silenciado": self.buzzer_silenciado,
+            # Alarma: hay alarma si CUALQUIER vaca está en posible celo
+            "alarma": bool(en_celo),
+            "vacas_en_celo": [x.resumen() for x in en_celo],
+            "alerta_pendiente": pendiente.resumen() if pendiente else None,
+            "buzzer_sonando": any(not x.buzzer_silenciado for x in en_celo),
+            "buzzer_silenciado": all(x.buzzer_silenciado for x in en_celo) if en_celo
+                                 else v.buzzer_silenciado,
             # Datos acumulados
             "registros": list(self.registros),
             "eventos": list(self.eventos),
