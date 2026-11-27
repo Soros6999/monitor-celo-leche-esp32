@@ -1,6 +1,7 @@
 # componentes/alarma.py
 # Franja de alarma de posible celo. Aparece arriba en todas las pantallas
 # y parpadea (como el buzzer intermitente) mientras la alarma está activa.
+# Dice qué vaca (o cuántas vacas) están en posible celo.
 
 import flet as ft
 import config
@@ -38,7 +39,7 @@ class BannerAlarma:
         if not activa:
             self.control.opacity = 1
             return
-        self.texto.value = f"Posible celo en la vaca 01 · razón {datos['razon']:.2f} (umbral {datos['umbral_celo']:.2f})"
+        self.texto.value = self.texto_alarma(datos["vacas_en_celo"])
         self.boton.visible = not datos["buzzer_silenciado"]
         # Parpadeo: alterna la opacidad en cada actualización mientras el buzzer suena
         if datos["buzzer_sonando"]:
@@ -46,3 +47,12 @@ class BannerAlarma:
             self.control.opacity = 1 if self.encendida else 0.55
         else:
             self.control.opacity = 1
+
+    @staticmethod
+    def texto_alarma(vacas_en_celo):
+        """Dice QUÉ vaca está en posible celo (o cuántas, si son varias)."""
+        if len(vacas_en_celo) == 1:
+            v = vacas_en_celo[0]
+            return f"Posible celo en {v['etiqueta']} · razón {v['razon']:.2f} (umbral {v['umbral_celo']:.2f})"
+        nombres = ", ".join(v["etiqueta"] for v in vacas_en_celo)
+        return f"Posible celo en {len(vacas_en_celo)} vacas: {nombres}"

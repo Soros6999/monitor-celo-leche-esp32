@@ -74,6 +74,15 @@ COMPORTAMIENTOS = {
 }
 MOVIMIENTO_MAXIMO = 0.30          # Tope del deslizador de ajuste fino (g)
 
+# ---------------------------------------------------------------
+# REBAÑO
+# ---------------------------------------------------------------
+MAX_VACAS = 5                     # Vacas que se pueden registrar a la vez
+LARGO_NOMBRE_VACA = (2, 20)       # Caracteres mínimos y máximos del nombre
+# Cada vaca se mueve un poco distinto (multiplica su movimiento): así cada
+# una tiene su propia línea base, como en la realidad
+FACTOR_INDIVIDUAL = (0.85, 1.20)
+
 # Movimientos espontáneos (realismo): picos cortos como un susto o un empujón.
 # Se dimensionaron para que suban como máximo a ACTIVIDAD ALTA y no disparen
 # una falsa alarma de celo: la ventana de 10 s los promedia.

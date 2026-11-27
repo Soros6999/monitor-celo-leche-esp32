@@ -27,6 +27,7 @@ from datetime import datetime, timedelta
 import config
 from modelo.balanza import BalanzaSimulada
 from modelo.vaca import Vaca
+from validacion import validar_nombre
 
 
 class Evento:
@@ -44,6 +45,7 @@ class SimuladorSistema:
         # El rebaño empieza con la vaca 01, la del prototipo físico
         self.vacas = [Vaca("01", "Vaca 01")]
         self.id_seleccionada = "01"       # Vaca que muestran las pantallas
+        self._siguiente_id = 2            # Los identificadores no se reutilizan
         self.balanza = BalanzaSimulada(
             config.FACTOR_CALIBRACION, config.DENSIDAD_LECHE,
             config.MUESTRAS_ESTABILIDAD, config.TOLERANCIA_ESTABLE_KG,
@@ -86,6 +88,49 @@ class SimuladorSistema:
 
     def buscar_vaca(self, identificador):
         return next((v for v in self.vacas if v.id == identificador), None)
+
+    def registrar_vaca(self, nombre):
+        """Agrega una vaca al rebaño (máximo MAX_VACAS). Devuelve (ok, texto).
+
+        El modelo vuelve a validar el nombre: no confía en que la vista lo hizo.
+        """
+        if len(self.vacas) >= config.MAX_VACAS:
+            return False, f"El rebaño ya tiene el máximo de {config.MAX_VACAS} vacas"
+        nombre, error = validar_nombre(nombre, [v.nombre for v in self.vacas],
+                                       *config.LARGO_NOMBRE_VACA)
+        if error:
+            return False, error
+        # Un identificador nuevo (02, 03...) que nunca se reutiliza: así los
+        # ordeños de una vaca que salió no se mezclan con los de una nueva
+        identificador = f"{self._siguiente_id:02d}"
+        self._siguiente_id += 1
+        vaca = Vaca(identificador, nombre, random.uniform(*config.FACTOR_INDIVIDUAL))
+        self.vacas.append(vaca)
+        self.registrar_evento(config.EVENTO_SISTEMA,
+                              f"{vaca.etiqueta} registrada en el rebaño: calibrando su línea base")
+        return True, f"{vaca.etiqueta} registrada. Su collar aprende lo normal en 30 s"
+
+    def quitar_vaca(self, identificador):
+        """Saca una vaca del rebaño. Sus ordeños se conservan en el historial."""
+        vaca = self.buscar_vaca(identificador)
+        if vaca is None:
+            return False, "Esa vaca no está en el rebaño"
+        if len(self.vacas) == 1:
+            return False, "El rebaño debe tener al menos una vaca"
+        if self.modo == config.MODO_ESCENARIO and self.vaca_escenario is vaca:
+            return False, f"Detenga el escenario antes de quitar a {vaca.etiqueta}"
+        self.vacas.remove(vaca)
+        if self.id_seleccionada == identificador:
+            self.id_seleccionada = self.vacas[0].id
+        self.registrar_evento(config.EVENTO_SISTEMA, f"{vaca.etiqueta} salió del rebaño")
+        return True, f"{vaca.etiqueta} salió del rebaño. Sus ordeños siguen en el historial"
+
+    def seleccionar_vaca(self, identificador):
+        """Cambia la vaca que muestran las pantallas Vaca y Control."""
+        if self.buscar_vaca(identificador) is None:
+            return False
+        self.id_seleccionada = identificador
+        return True
 
     # =============================================================
     # Avance del tiempo
@@ -419,6 +464,7 @@ class SimuladorSistema:
             "conectado": self.conectado,
             # Rebaño
             "vaca": {"id": v.id, "nombre": v.nombre, "etiqueta": v.etiqueta},
+            "max_vacas": config.MAX_VACAS,
             "vacas": [x.resumen(sum(r["litros"] for r in self.registros
                                     if r["vaca"] == x.id and r["fecha"].date() == hoy))
                       for x in self.vacas],

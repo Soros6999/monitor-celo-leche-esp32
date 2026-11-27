@@ -15,6 +15,7 @@ from modelo.simulador import SimuladorSistema
 from componentes.barra_estado import BarraEstado
 from componentes.alarma import BannerAlarma
 from componentes.escenario import FranjaEscenario
+from vistas.rebano import VistaRebano
 from vistas.vaca import VistaVaca
 from vistas.leche import VistaLeche
 from vistas.control import VistaControl
@@ -26,6 +27,7 @@ class AplicacionMonitor:
 
     # Secciones del menú: (texto, ícono normal, ícono seleccionado)
     SECCIONES = [
+        ("Rebaño", ft.Icons.PETS_OUTLINED, ft.Icons.PETS),
         ("Vaca", ft.Icons.SENSORS_OUTLINED, ft.Icons.SENSORS),
         ("Leche", ft.Icons.WATER_DROP_OUTLINED, ft.Icons.WATER_DROP),
         ("Historial", ft.Icons.TABLE_CHART_OUTLINED, ft.Icons.TABLE_CHART),
@@ -37,7 +39,7 @@ class AplicacionMonitor:
         self.page = page
         self.indice = 0          # Sección seleccionada
         self.modo_movil = None   # Se decide según el ancho de la ventana
-        self.alarma_anterior = False
+        self.vaca_en_dialogo = None   # Vaca cuya alerta se está mostrando
 
         self._configurar_ventana()
 
@@ -47,6 +49,8 @@ class AplicacionMonitor:
         # Una instancia de cada pantalla (todas heredan de VistaBase)
         # (en el mismo orden que SECCIONES)
         self.vistas = [
+            VistaRebano(self.simulador, al_cambiar=self._refrescar, notificar=self.notificar,
+                        al_ver_vaca=self._ver_vaca),
             VistaVaca(),
             VistaLeche(),
             VistaHistorial(notificar=self.notificar),
@@ -121,19 +125,24 @@ class AplicacionMonitor:
         self.page.update()
 
     def _revisar_alarma_nueva(self, datos):
-        """Muestra una ventana emergente solo cuando EMPIEZA un posible celo."""
-        if datos["alarma"] and not self.alarma_anterior:
-            self._mostrar_dialogo_celo(datos)
-        self.alarma_anterior = datos["alarma"]
+        """Muestra una ventana emergente cuando EMPIEZA un posible celo.
 
-    def _mostrar_dialogo_celo(self, datos):
+        El modelo marca la vaca con alerta_pendiente; si hay varias, se muestran
+        una por una: la siguiente aparece cuando el ganadero responde la anterior.
+        """
+        pendiente = datos["alerta_pendiente"]
+        if pendiente and self.vaca_en_dialogo is None:
+            self.vaca_en_dialogo = pendiente["id"]
+            self._mostrar_dialogo_celo(pendiente)
+
+    def _mostrar_dialogo_celo(self, vaca):
         dialogo = ft.AlertDialog(
             modal=True,
             icon=ft.Icon(ft.Icons.WARNING_AMBER_ROUNDED, color=config.ROJO, size=40),
-            title=ft.Text("Posible celo detectado"),
+            title=ft.Text(f"Posible celo: {vaca['etiqueta']}"),
             content=ft.Container(width=460, content=ft.Column(tight=True, spacing=12, controls=[
-                ft.Text(f"La vaca 01 se mueve {datos['razon']:.1f} veces más de lo normal "
-                        f"(umbral {datos['umbral_celo']:.2f})."),
+                ft.Text(f"{vaca['nombre']} se mueve {vaca['razon']:.1f} veces más de lo normal "
+                        f"(umbral {vaca['umbral_celo']:.2f})."),
                 ft.Text("Es una alerta, no un diagnóstico. Después de observar al animal, "
                         "registre lo que encontró.", color=config.TEXTO_SEC),
             ])),
@@ -149,7 +158,8 @@ class AplicacionMonitor:
     def _responder_alerta(self, respuesta):
         """El ganadero confirma o descarta la alerta: queda en los eventos."""
         self.page.pop_dialog()
-        self.simulador.responder_alerta(respuesta)
+        self.simulador.responder_alerta(respuesta, self.vaca_en_dialogo)
+        self.vaca_en_dialogo = None
         self.notificar("Celo confirmado y registrado" if respuesta == "confirmar"
                        else "Registrado como falsa alarma")
         self._refrescar()
@@ -184,8 +194,12 @@ class AplicacionMonitor:
         self._refrescar()
 
     def _silenciar_desde_dialogo(self, e):
+        """«Silenciar y revisar luego»: calla el buzzer de esa vaca sin responder."""
         self.page.pop_dialog()
-        self._silenciar_buzzer()
+        self.simulador.posponer_alerta(self.vaca_en_dialogo)
+        self.vaca_en_dialogo = None
+        self.notificar("Buzzer silenciado: revise la vaca cuando pueda")
+        self._refrescar()
 
     def notificar(self, texto, ok=True):
         """Mensaje breve en la parte inferior (SnackBar)."""
@@ -238,7 +252,16 @@ class AplicacionMonitor:
 
     def _al_cambiar_seccion(self, e):
         """Evento on_change del menú: muestra la pantalla elegida."""
-        self.indice = e.control.selected_index
+        self._ir_a_seccion(e.control.selected_index)
+
+    def _ver_vaca(self, identificador):
+        """Botón «Ver detalle» de una vaca en Rebaño: la selecciona y abre la pantalla Vaca."""
+        self.simulador.seleccionar_vaca(identificador)
+        nombres = [texto for texto, _, _ in self.SECCIONES]
+        self._ir_a_seccion(nombres.index("Vaca"))
+
+    def _ir_a_seccion(self, indice):
+        self.indice = indice
         # Mantener sincronizados los dos menús
         self.menu_lateral.selected_index = self.indice
         self.barra_inferior.selected_index = self.indice
