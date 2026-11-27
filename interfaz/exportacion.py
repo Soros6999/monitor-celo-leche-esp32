@@ -11,7 +11,7 @@ from datetime import datetime
 
 import config
 
-ENCABEZADOS = ["Ordeño", "Fecha", "Hora", "Litros", "Kg", "Origen"]
+ENCABEZADOS = ["Ordeño", "Fecha", "Hora", "Vaca", "Id vaca", "Litros", "Kg", "Origen"]
 
 
 def _numero(valor):
@@ -41,6 +41,8 @@ def exportar_csv(registros, carpeta=None):
                 r["ordeno"],
                 f"{r['fecha']:%Y-%m-%d}",
                 f"{r['fecha']:%H:%M:%S}",
+                r["nombre_vaca"],
+                r["vaca"],
                 _numero(r["litros"]),
                 _numero(r["kg"]),
                 config.NOMBRE_ORIGEN.get(r["origen"], r["origen"]),

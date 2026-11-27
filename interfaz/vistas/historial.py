@@ -12,6 +12,7 @@
 # Datos que usa (de simulador.estado()):
 #   datos["registros"]  -> ordeños: ordeno, fecha, litros, kg, origen
 #   datos["respuestas"] -> respuestas del ganadero: fecha, respuesta, razon
+#   (cada ordeño y cada respuesta dicen de qué vaca son: "vaca" y "nombre_vaca")
 
 import os
 from datetime import datetime, timedelta
@@ -66,6 +67,14 @@ class VistaHistorial(VistaBase):
             on_change=self._al_cambiar_filtro,
             segments=[ft.Segment(value=clave, label=texto) for clave, texto, _ in config.PERIODOS_HISTORIAL],
         )
+        # Filtro por vaca: sus opciones salen del rebaño y de los ordeños guardados
+        # (una vaca que salió del rebaño sigue apareciendo por sus ordeños)
+        self.selector_vaca = ft.Dropdown(
+            label="Vaca", value=TODOS, width=200, dense=True,
+            options=[ft.DropdownOption(key=TODOS, text="Todas")],
+            on_select=self._al_cambiar_filtro,
+        )
+        self._opciones_vaca = None
         self.selector_origen = ft.Dropdown(
             label="Origen", value=TODOS, width=180, dense=True,
             options=[ft.DropdownOption(key=TODOS, text="Todos")] +
@@ -80,7 +89,8 @@ class VistaHistorial(VistaBase):
         # Sin hijos con expand=True: dentro de un Row(wrap=True) darían error
         return ft.Row(wrap=True, spacing=12, run_spacing=12,
                       vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                      controls=[self.selector_periodo, self.selector_origen, self.boton_exportar])
+                      controls=[self.selector_periodo, self.selector_vaca, self.selector_origen,
+                                self.boton_exportar])
 
     def _tarjetas_resumen(self):
         col = {"xs": 6, "md": 3}
@@ -121,6 +131,7 @@ class VistaHistorial(VistaBase):
                 ft.DataColumn(ft.Text("#")),
                 ft.DataColumn(ft.Text("Fecha")),
                 ft.DataColumn(ft.Text("Hora")),
+                ft.DataColumn(ft.Text("Vaca")),
                 ft.DataColumn(ft.Text("Litros"), numeric=True),
                 ft.DataColumn(ft.Text("Kg"), numeric=True),
                 ft.DataColumn(ft.Text("Origen")),
@@ -174,14 +185,19 @@ class VistaHistorial(VistaBase):
         self._datos = d
         registros, respuestas = d["registros"], d["respuestas"]
         periodo = self._valor_periodo()
+        self._actualizar_opciones_vaca(d)
+        vaca = self.selector_vaca.value or TODOS
         origen = self.selector_origen.value or TODOS
         ultimo = registros[-1]["ordeno"] if registros else None
         # La fecha de hoy entra en la firma: a medianoche cambian los días de la gráfica
-        firma = (periodo, origen, len(registros), ultimo, len(respuestas), datetime.now().date())
+        firma = (periodo, vaca, origen, len(registros), ultimo, len(respuestas), datetime.now().date())
         if firma == self._firma:
             return                         # Nada nuevo: no se reconstruye
         self._firma = firma
 
+        if vaca != TODOS:
+            registros = [r for r in registros if r["vaca"] == vaca]
+            respuestas = [r for r in respuestas if r["vaca"] == vaca]
         por_origen = [r for r in registros if origen == TODOS or r["origen"] == origen]
         desde = self._inicio_periodo(periodo)
         self._filtrados = [r for r in por_origen if desde is None or r["fecha"] >= desde]
@@ -190,6 +206,19 @@ class VistaHistorial(VistaBase):
         self._actualizar_grafica(por_origen)
         self._actualizar_alertas(respuestas)
         self._actualizar_tabla(self._filtrados, len(registros))
+
+    def _actualizar_opciones_vaca(self, d):
+        """Las opciones del filtro solo se rehacen si cambia la lista de vacas."""
+        vacas = {r["vaca"]: r["nombre_vaca"] for r in d["registros"]}
+        vacas.update({v["id"]: v["nombre"] for v in d["vacas"]})
+        opciones = tuple(sorted(vacas.items()))
+        if opciones == self._opciones_vaca:
+            return
+        self._opciones_vaca = opciones
+        self.selector_vaca.options = [ft.DropdownOption(key=TODOS, text="Todas")] + [
+            ft.DropdownOption(key=i, text=f"{nombre} ({i})") for i, nombre in opciones]
+        if self.selector_vaca.value not in dict(opciones) and self.selector_vaca.value != TODOS:
+            self.selector_vaca.value = TODOS
 
     def _valor_periodo(self):
         seleccion = self.selector_periodo.selected
@@ -272,6 +301,7 @@ class VistaHistorial(VistaBase):
             ft.DataCell(ft.Text(str(r["ordeno"]), color=config.AZUL, weight=ft.FontWeight.BOLD)),
             ft.DataCell(ft.Text(f"{DIAS_SEMANA[r['fecha'].weekday()]} {r['fecha']:%d/%m/%Y}")),
             ft.DataCell(ft.Text(f"{r['fecha']:%H:%M}")),
+            ft.DataCell(ft.Text(r["nombre_vaca"])),
             ft.DataCell(ft.Text(f"{r['litros']:.2f}", weight=ft.FontWeight.W_600)),
             ft.DataCell(ft.Text(f"{r['kg']:.2f}", color=config.TEXTO_SEC)),
             ft.DataCell(origen),
@@ -289,7 +319,8 @@ class VistaHistorial(VistaBase):
                 ft.Icon(ft.Icons.FAVORITE if confirmado else ft.Icons.DO_NOT_DISTURB_ON_OUTLINED,
                         size=18, color=color),
                 ft.Column(spacing=2, expand=True, controls=[
-                    ft.Text("Celo confirmado" if confirmado else "Falsa alarma", size=13, color=config.TEXTO),
+                    ft.Text(("Celo confirmado" if confirmado else "Falsa alarma") + f" · {r['nombre_vaca']}",
+                            size=13, color=config.TEXTO),
                     ft.Text(f"{r['fecha']:%d/%m %H:%M} · razón {r['razon']:.2f}", size=11, color=config.TEXTO_SEC),
                 ]),
             ]),
