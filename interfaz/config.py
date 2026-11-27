@@ -7,7 +7,7 @@
 # VENTANA
 # ---------------------------------------------------------------
 TITULO_APP = "Monitor de celo y leche"
-SUBTITULO_APP = "Vaca 01 · Prototipo ESP32"
+SUBTITULO_APP = "Rebaño · Prototipo ESP32"
 ANCHO_VENTANA = 1280
 ALTO_VENTANA = 800
 ANCHO_MINIMO = 380        # Permite verla en formato celular

@@ -29,6 +29,10 @@ class VistaBase:
 
     def _crear_encabezado(self):
         """Título y subtítulo comunes a todas las pantallas."""
+        # Se guardan como atributos para poder cambiarlos (por ejemplo, el
+        # nombre de la vaca en la pantalla Vaca)
+        self.texto_titulo = ft.Text(self.titulo, size=26, weight=ft.FontWeight.BOLD, color=config.TEXTO)
+        self.texto_subtitulo = ft.Text(self.subtitulo, size=13, color=config.TEXTO_SEC)
         return ft.Row(
             spacing=14,
             controls=[
@@ -41,11 +45,7 @@ class VistaBase:
                 ft.Column(
                     spacing=2,
                     expand=True,     # Ocupa el resto del ancho: el subtítulo puede saltar de línea
-                    controls=[
-                        ft.Text(self.titulo, size=26, weight=ft.FontWeight.BOLD,
-                                color=config.TEXTO),
-                        ft.Text(self.subtitulo, size=13, color=config.TEXTO_SEC),
-                    ],
+                    controls=[self.texto_titulo, self.texto_subtitulo],
                 ),
             ],
         )

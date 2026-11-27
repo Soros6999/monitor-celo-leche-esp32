@@ -164,6 +164,8 @@ class VistaLeche(VistaBase):
             content=ft.Row(spacing=16, controls=[
                 ft.Text(f"#{r['ordeno']}", size=13, weight=ft.FontWeight.BOLD, color=config.AZUL, width=40),
                 ft.Text(f"{r['fecha']:%H:%M:%S}", size=13, color=config.TEXTO, width=80),
+                ft.Text(r.get("nombre_vaca", ""), size=13, color=config.TEXTO, width=110,
+                        max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
                 ft.Text(f"{r['litros']:.2f} L", size=13, weight=ft.FontWeight.W_600, color=config.TEXTO, expand=True),
                 ft.Text(origen, size=12, color=config.TEXTO_SEC),
             ]),

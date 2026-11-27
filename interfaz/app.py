@@ -62,6 +62,7 @@ class AplicacionMonitor:
         self.barra_estado = BarraEstado(
             al_ver_origen=self._mostrar_origen_datos,
             al_cambiar_conexion=self._alternar_conexion,
+            al_elegir_vaca=self._elegir_vaca,
         )
         self.banner_alarma = BannerAlarma(al_silenciar=self._silenciar_buzzer)
         self.franja_escenario = FranjaEscenario()
@@ -185,6 +186,11 @@ class AplicacionMonitor:
         self.simulador.cambiar_conexion(conectado)
         self.notificar("Conexión restablecida" if conectado else
                        "Conexión perdida: los datos se siguen midiendo pero no se envían", conectado)
+        self._refrescar()
+
+    def _elegir_vaca(self, identificador):
+        """Selector de la barra: cambia la vaca que muestran Vaca y Control."""
+        self.simulador.seleccionar_vaca(identificador)
         self._refrescar()
 
     # ---------- Acciones comunes ----------

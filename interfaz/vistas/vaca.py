@@ -25,7 +25,7 @@ class VistaVaca(VistaBase):
 
     def __init__(self):
         super().__init__(
-            titulo="Vaca 01",
+            titulo="Vaca",
             subtitulo="Actividad medida por el collar y detección de posible celo",
             icono=ft.Icons.SENSORS,
         )
@@ -132,6 +132,10 @@ class VistaVaca(VistaBase):
     # Actualización periódica (la llama la aplicación cada 0.5 s)
     # =============================================================
     def actualizar(self, d):
+        vaca = d["vaca"]
+        self.texto_titulo.value = vaca["nombre"]
+        self.texto_subtitulo.value = (f"Vaca #{vaca['id']} · actividad medida por su collar "
+                                      "y detección de posible celo")
         self._actualizar_estado(d)
         self._actualizar_variables(d)
         self._actualizar_graficas(d)

@@ -24,6 +24,7 @@ class VistaControl(VistaBase):
     def __init__(self, simulador, al_cambiar, notificar):
         # Se guardan ANTES de super().__init__, porque construir() los usa
         self.simulador = simulador
+        self.id_vaca = None                # Vaca seleccionada (los comandos de umbral van a su tópico)
         self.al_cambiar = al_cambiar       # Refresca la aplicación
         self.notificar = notificar         # Muestra un mensaje (SnackBar)
         super().__init__(
@@ -123,8 +124,10 @@ class VistaControl(VistaBase):
 
         # Panel del escenario
         self.linea_tiempo = LineaTiempoEscenario()
+        self.texto_vaca_escenario = ft.Text("", size=12, color=config.ACENTO)
         self.panel_escenario = ft.Column(visible=False, spacing=10, controls=[
             self._subtitulo("Avance del escenario"),
+            self.texto_vaca_escenario,
             self.linea_tiempo.control,
             ft.Row(spacing=10, controls=[
                 ft.OutlinedButton(content="Reiniciar escenario", icon=ft.Icons.REPLAY,
@@ -143,8 +146,11 @@ class VistaControl(VistaBase):
             on_select=self._al_cambiar_reloj,
         )
 
+        self.texto_titulo_vaca = ft.Text("Vaca (collar con MPU6050)", size=15,
+                                         weight=ft.FontWeight.W_600, color=config.TEXTO, expand=True)
         tarjeta = self.tarjeta(ft.Column(spacing=16, controls=[
-            self._titulo_tarjeta("Vaca 01 (collar con MPU6050)", ft.Icons.SENSORS),
+            ft.Row(spacing=8, controls=[ft.Icon(ft.Icons.SENSORS, size=18, color=config.ACENTO),
+                                        self.texto_titulo_vaca]),
             self.selector_modo,
             self.panel_manual,
             self.panel_escenario,
@@ -167,6 +173,11 @@ class VistaControl(VistaBase):
             on_change_end=self._al_mover_carga,
         )
         self.texto_lectura = ft.Text("", size=14, color=config.TEXTO)
+        self.boton_ordeno = ft.FilledButton(
+            content="Presionar el pulsador: registrar ordeño",
+            icon=ft.Icons.TOUCH_APP,
+            on_click=self._registrar_ordeno,
+        )
         self.texto_estabilidad = ft.Text("", size=12, color=config.TEXTO_SEC)
         tarjeta = self.tarjeta(ft.Column(spacing=14, controls=[
             self._titulo_tarjeta("Balanza (celda de carga + HX711)", ft.Icons.SCALE),
@@ -174,11 +185,7 @@ class VistaControl(VistaBase):
             self.deslizador_carga,
             self.texto_lectura,
             self.texto_estabilidad,
-            ft.FilledButton(
-                content="Presionar el pulsador: registrar ordeño",
-                icon=ft.Icons.TOUCH_APP,
-                on_click=self._registrar_ordeno,
-            ),
+            self.boton_ordeno,
             ft.Text("Solo se registra si el peso está estable, igual que en el firmware.",
                     size=12, color=config.TEXTO_SEC),
         ]))
@@ -186,15 +193,20 @@ class VistaControl(VistaBase):
         return tarjeta
 
     # ---------- Comandos ----------
-    def _tarjeta_comando(self, titulo, icono, topico, contenido):
+    def _tarjeta_comando(self, titulo, icono, topico, contenido, texto_topico=None):
+        texto_topico = texto_topico or ft.Text(size=11, color=config.MORADO, selectable=True)
+        texto_topico.value = self._texto_topico(topico)
         tarjeta = self.tarjeta(ft.Column(spacing=12, controls=[
             self._titulo_tarjeta(titulo, icono),
             *contenido,
-            ft.Text(f"Tópico: {topico.replace(config.PREFIJO + '/', '')}", size=11,
-                    color=config.MORADO, selectable=True),
+            texto_topico,
         ]), padding=16)
         tarjeta.col = {"xs": 12, "md": 6, "xl": 4}
         return tarjeta
+
+    @staticmethod
+    def _texto_topico(topico):
+        return f"Tópico: {topico.replace(config.PREFIJO + '/', '')}"
 
     def _comando_umbral(self):
         self.campo_umbral = ft.TextField(
@@ -208,9 +220,11 @@ class VistaControl(VistaBase):
             dense=True,
         )
         self.boton_umbral = ft.FilledButton(content="Enviar", icon=ft.Icons.SEND, on_click=self._enviar_umbral)
+        # El umbral es de cada vaca: su tópico cambia con la vaca seleccionada
+        self.texto_topico_umbral = ft.Text(size=11, color=config.MORADO, selectable=True)
         return self._tarjeta_comando("Umbral de celo", ft.Icons.FLAG, config.TOPICO_CFG_UMBRAL, [
             self.campo_umbral, self.boton_umbral,
-        ])
+        ], self.texto_topico_umbral)
 
     def _comando_calibrar(self):
         self.campo_peso = ft.TextField(
@@ -337,7 +351,7 @@ class VistaControl(VistaBase):
         if valor is None:
             self.notificar("Corrija el umbral antes de enviarlo", False)
             return
-        self._enviar(config.TOPICO_CFG_UMBRAL, f"{valor:.2f}")
+        self._enviar(config.topico_vaca(self.id_vaca, "config/umbral"), f"{valor:.2f}")
 
     def _validar_peso(self, e=None):
         valor, error = validar_decimal(self.campo_peso.value, 0.1, config.PESO_CALIBRACION_MAXIMO, "El peso")
@@ -371,6 +385,19 @@ class VistaControl(VistaBase):
     # Actualización periódica
     # =============================================================
     def actualizar(self, d):
+        vaca = d["vaca"]
+        self.texto_titulo_vaca.value = f"{vaca['etiqueta']} · collar con MPU6050"
+        self.boton_ordeno.content = f"Presionar el pulsador: ordeño de {vaca['nombre']}"
+        self.texto_topico_umbral.value = self._texto_topico(config.topico_vaca(vaca["id"], "config/umbral"))
+        if vaca["id"] != self.id_vaca:
+            # Cambió la vaca: el campo muestra el umbral de ESA vaca
+            self.id_vaca = vaca["id"]
+            self.campo_umbral.value = f"{d['umbral_celo']:.2f}"
+            self.campo_umbral.error = None
+            self.boton_umbral.disabled = False
+        if d["escenario"]:
+            self.texto_vaca_escenario.value = f"Se aplica a {d['escenario']['vaca']}"
+
         escenario = d["modo"] == config.MODO_ESCENARIO
         # El escenario puede terminar solo: se sincroniza el selector
         self.selector_modo.selected = [d["modo"]]
