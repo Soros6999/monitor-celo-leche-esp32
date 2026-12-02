@@ -43,11 +43,11 @@ python main.py
 
 **Recorrido sugerido:**
 
-1. En **Rebaño**, registrar una o dos vacas más (por ejemplo «Lola»). Cada una calibra su propia línea base en 30 s.
+1. En **Rebaño**, registrar una o dos vacas más (por ejemplo «Lola»; si el nombre se deja vacío se llamará «Vaca 02», «Vaca 03»…). Cada una calibra su propia línea base en 30 s.
 2. En **Control**, elegir *Escenario de demostración*. En 3 minutos y medio la vaca pasa por Normal → Actividad alta → Posible celo → Normal, con un susto que **no** dispara una falsa alarma y un ordeño de ejemplo.
    El escenario se aplica a la vaca que esté seleccionada en la barra superior.
 3. Cuando aparece el posible celo, responder la alerta (confirmar, falsa alarma o silenciar). El diálogo dice qué vaca es.
-4. Revisar **Historial** (se puede filtrar por vaca) y **Eventos**, y probar los comandos de **Control** (umbral, tara, calibración, buzzer).
+4. Revisar **Historial**: la pestaña *Ordeños* y la pestaña *Celos*, con un registro por episodio de cada vaca (se puede filtrar por vaca). Luego **Eventos**, y probar los comandos de **Control** (umbral, tara, calibración, buzzer).
 
 El *reloj de la simulación* (×1, ×2, ×5 y ×10) acelera el tiempo para no esperar.
 
@@ -63,10 +63,10 @@ Luego, en el celular, abrir `http://IP_DEL_PC:8550` (la IP aparece con `ipconfig
 
 | Sección | Qué muestra |
 |---|---|
-| **Rebaño** | Una tarjeta por vaca con su estado, razón, línea base y leche de hoy; registro de vacas nuevas (hasta 5) con validación del nombre; quitar una vaca (sus ordeños se conservan). |
-| **Vaca** | La vaca seleccionada: semáforo del estado, actividad, línea base, razón y umbral; gráfica de actividad por ventana con los umbrales; movimiento instantáneo; medidor de qué tan lejos está cada umbral. |
+| **Rebaño** | Una tarjeta por vaca con su estado, razón, línea base y leche de hoy; registro de vacas nuevas (hasta 5) con nombre opcional y validado; quitar una vaca (sus ordeños se conservan). |
+| **Vaca** | Botones para pasar de una vaca a otra sin salir de la pantalla. La vaca seleccionada: semáforo del estado, actividad, línea base, razón y umbral; gráfica de actividad por ventana con los umbrales; movimiento instantáneo; medidor de qué tan lejos está cada umbral. |
 | **Leche** | Balde con la leche en vivo, gráfica de estabilidad del peso (regla máx − mín < 20 g) y ordeños de hoy. |
-| **Historial** | Tabla de ordeños con filtros por periodo, vaca y origen, resumen, litros por día de la última semana, alertas respondidas y exportación a CSV. |
+| **Historial** | Dos pestañas con filtros por periodo y vaca. *Ordeños*: resumen, litros por día de la última semana y tabla (también filtra por origen). *Celos*: episodios de actividad alta y posible celo de cada vaca (inicio, duración, razón máxima y respuesta del ganadero), gráfica de episodios por vaca y resumen. Cada pestaña se exporta a su propio CSV. |
 | **Eventos** | Alertas, comandos, ordeños y conexión, con filtro y búsqueda; pestaña con los mensajes MQTT (tópico y JSON). |
 | **Control** | Simulación de los sensores (modo manual o escenario) y los 5 comandos a la ESP32, con validación de cada campo. |
 
@@ -78,17 +78,20 @@ Además, en todas las pantallas hay una **barra de estado** con el **selector de
     <td width="50%"><b>Vaca seleccionada</b><br><img src="docs/interfaz/vaca.png" alt="Pantalla Vaca"></td>
   </tr>
   <tr>
-    <td><b>Leche</b><br><img src="docs/interfaz/leche.png" alt="Pantalla Leche"></td>
-    <td><b>Historial</b><br><img src="docs/interfaz/historial.png" alt="Pantalla Historial"></td>
+    <td><b>Historial: ordeños</b><br><img src="docs/interfaz/historial.png" alt="Historial, pestaña Ordeños"></td>
+    <td><b>Historial: episodios de celo</b><br><img src="docs/interfaz/historial_celos.png" alt="Historial, pestaña Celos"></td>
   </tr>
   <tr>
+    <td><b>Leche</b><br><img src="docs/interfaz/leche.png" alt="Pantalla Leche"></td>
     <td><b>Eventos</b><br><img src="docs/interfaz/eventos.png" alt="Pantalla Eventos"></td>
-    <td><b>Control</b><br><img src="docs/interfaz/control.png" alt="Pantalla Control"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><b>Control</b><br><img src="docs/interfaz/control.png" width="50%" alt="Pantalla Control"></td>
   </tr>
   <tr>
     <td colspan="2" align="center"><b>En el celular</b><br>
       <img src="docs/interfaz/celular_vaca.png" width="30%" alt="Vaca en el celular">
-      <img src="docs/interfaz/celular_historial.png" width="30%" alt="Historial en el celular">
+      <img src="docs/interfaz/celular_historial.png" width="30%" alt="Historial, pestaña Celos, en el celular">
     </td>
   </tr>
 </table>
@@ -100,8 +103,9 @@ El sistema empezó con una sola vaca (la del prototipo físico) y se escaló a u
 - **Clase `Vaca`** (`modelo/vaca.py`): todo lo que es de cada animal (su `MonitorActividad`, su comportamiento, su alarma y sus tópicos MQTT). El simulador guarda una **lista** de objetos `Vaca` y en cada paso de 100 ms recorre la lista.
 - **Cada vaca aprende su propia línea base**: cada una se mueve un poco distinto, y la razón se calcula contra *su* actividad normal.
 - **Tópicos por vaca**: cada collar publica en su rama (`utp_prog2_rt/celo/vaca01/estado`, `.../vaca02/estado`…) y el umbral se configura por vaca. La balanza es una sola: es la estación de ordeño, y cada ordeño queda a nombre de la vaca seleccionada.
-- **Registro validado**: nombre obligatorio, de 2 a 20 caracteres, solo letras, números, espacios o guiones, y sin repetir. El modelo vuelve a validar, igual que con los comandos. Los identificadores no se reutilizan, para que los ordeños de una vaca que salió no se mezclen con los de una nueva.
+- **Registro validado**: el nombre es opcional (vacío, la vaca se llama «Vaca» más su número); si se escribe, de 2 a 20 caracteres, solo letras, números, espacios o guiones, y sin repetir. El modelo vuelve a validar, igual que con los comandos. Los identificadores no se reutilizan, para que los ordeños de una vaca que salió no se mezclen con los de una nueva.
 - **Alertas por vaca**: si dos vacas entran en celo a la vez, el banner las nombra y se muestra un diálogo por cada una, uno después del otro.
+- **Historial de celos por episodio** (`modelo/episodios.py`): el monitor evalúa cada 10 s, pero se guarda **un registro por episodio** (desde que la vaca sale de Normal hasta que vuelve) con su duración, el estado más alto, la razón máxima y la respuesta del ganadero. En 30 minutos con sustos hay unos 4 episodios en lugar de 180 evaluaciones: la tabla es corta y fácil de leer.
 - El máximo está en `config.MAX_VACAS`: subirlo es cambiar un número.
 
 ### Arquitectura de la interfaz
@@ -126,11 +130,11 @@ flowchart LR
 |---|---|
 | Herencia | `VistaBase` arma el encabezado y la columna con scroll; las 6 pantallas heredan de ella y sobrescriben `construir()`. |
 | Polimorfismo | La aplicación llama a `vista.actualizar(datos)` sin saber qué pantalla es; cada una se actualiza a su manera. |
-| Composición | El simulador tiene una lista de `Vaca`, y cada `Vaca` tiene su `MonitorActividad`. Componentes reutilizables: `TarjetaDato`, `TarjetaVaca`, `SelectorVaca`, `Chip`, `SemaforoVisual`, `GraficaLineas`, `GraficaBarras`, `IndicadorBalde`, `BannerAlarma`, `MedidorRazon`… |
-| Callbacks | `notificar` y `al_cambiar` en las vistas; `al_ver_vaca` en Rebaño; `al_silenciar` en el banner; `al_ver_origen`, `al_cambiar_conexion` y `al_elegir_vaca` en la barra de estado. |
+| Composición | El simulador tiene una lista de `Vaca`, y cada `Vaca` tiene su `MonitorActividad`. Componentes reutilizables: `TarjetaDato`, `TarjetaVaca`, `SelectorVaca`, `BotonesVaca`, `PanelCelos`, `Chip`, `SemaforoVisual`, `GraficaLineas`, `GraficaBarras`, `IndicadorBalde`, `BannerAlarma`, `MedidorRazon`… |
+| Callbacks | `notificar` y `al_cambiar` en las vistas; `al_ver_vaca` en Rebaño; `al_elegir_vaca` en Vaca; `al_silenciar` en el banner; `al_ver_origen`, `al_cambiar_conexion` y `al_elegir_vaca` en la barra de estado. |
 | Eventos | `on_click`, `on_change` (validación mientras se escribe), `on_submit` (Enter), `on_select`, `on_resize`. |
 
-**Validación de entradas** (`validacion.py`): `validar_decimal` revisa campo vacío, letras, NaN o infinito y rango permitido, y acepta coma decimal (`1,8`); `validar_nombre` revisa el nombre de una vaca nueva (largo, caracteres y que no se repita). El error se muestra debajo del campo y el botón de enviar queda deshabilitado mientras el valor no sea válido.
+**Validación de entradas** (`validacion.py`): `validar_decimal` revisa campo vacío, letras, NaN o infinito y rango permitido, y acepta coma decimal (`1,8`); `validar_nombre` revisa el nombre de una vaca nueva cuando se escribe (largo, caracteres y que no se repita). El error se muestra debajo del campo y el botón de enviar queda deshabilitado mientras el valor no sea válido.
 
 ### Estructura del código
 
@@ -140,19 +144,20 @@ interfaz/
 ├── app.py               AplicacionMonitor: ventana, navegación adaptable, ciclo periódico, alarma
 ├── config.py            Colores, tiempos, umbrales y tópicos MQTT (los mismos del firmware)
 ├── validacion.py        validar_decimal() y validar_nombre(): revisan lo que escribe el usuario
-├── exportacion.py       exportar_csv(): guarda los ordeños para Excel
+├── exportacion.py       exportar_csv() y exportar_csv_celos(): ordeños y episodios para Excel
 ├── requirements.txt     flet y flet-charts 1.1.2
 ├── modelo/
 │   ├── actividad.py     MonitorActividad (misma lógica del firmware, con histéresis)
 │   ├── balanza.py       BalanzaSimulada (tara, calibración, estabilidad, ruido al verter)
 │   ├── vaca.py          Vaca: el collar de cada animal (monitor, comportamiento, tópicos)
+│   ├── episodios.py     RegistroCelos: un registro por episodio de celo de cada vaca
 │   └── simulador.py     SimuladorSistema: el rebaño, la balanza y los comandos
 ├── vistas/
 │   ├── base.py          VistaBase: clase padre de todas las pantallas
 │   └── rebano.py, vaca.py, leche.py, historial.py, eventos.py, control.py
-└── componentes/         tarjetas.py, tarjeta_vaca.py, selector_vaca.py, semaforo.py,
-                         graficas.py, balde.py, alarma.py, barra_estado.py,
-                         escenario.py, medidor.py
+└── componentes/         tarjetas.py, tarjeta_vaca.py, selector_vaca.py, botones_vaca.py,
+                         panel_celos.py, semaforo.py, graficas.py, balde.py, alarma.py,
+                         barra_estado.py, escenario.py, medidor.py
 ```
 
 Para cambiar un umbral, un color o un tiempo, solo se edita `interfaz/config.py`.
