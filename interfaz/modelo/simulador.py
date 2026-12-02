@@ -26,6 +26,7 @@ from datetime import datetime, timedelta
 
 import config
 from modelo.balanza import BalanzaSimulada
+from modelo.episodios import RegistroCelos
 from modelo.vaca import Vaca
 from validacion import validar_nombre
 
@@ -72,8 +73,10 @@ class SimuladorSistema:
         self.eventos = []                 # Lista de Evento
         self.mensajes = []                # Últimos mensajes "publicados" por MQTT
         self.respuestas = []              # Respuestas del ganadero a las alertas de celo
+        self.celos = RegistroCelos()      # Historial del celo: un registro por episodio
 
         self._cargar_ordenos_de_ejemplo()
+        self.celos.cargar_ejemplos()
         self.registrar_evento(config.EVENTO_SISTEMA, "Sistema iniciado con datos simulados")
         self.registrar_evento(config.EVENTO_CONEXION, "Conectado al broker (simulado)")
         self._publicar(config.TOPICO_CONEXION, "conectado")
@@ -124,6 +127,7 @@ class SimuladorSistema:
         if self.modo == config.MODO_ESCENARIO and self.vaca_escenario is vaca:
             return False, f"Detenga el escenario antes de quitar a {vaca.etiqueta}"
         self.vacas.remove(vaca)
+        self.celos.cerrar(vaca.id, self.tiempo)
         if self.id_seleccionada == identificador:
             self.id_seleccionada = self.vacas[0].id
         self.registrar_evento(config.EVENTO_SISTEMA, f"{vaca.etiqueta} salió del rebaño")
@@ -200,6 +204,7 @@ class SimuladorSistema:
         if m.estado != config.ESTADO_CELO:
             vaca.buzzer_silenciado = False
             vaca.alerta_pendiente = False
+        self.celos.evaluar(vaca, self.tiempo)
 
     def provocar_pico(self, duracion=None, intensidad=None):
         """Un susto en la vaca seleccionada (botón de la pantalla Control)."""
@@ -391,6 +396,7 @@ class SimuladorSistema:
             "vaca": vaca.id,
             "nombre_vaca": vaca.nombre,
         })
+        self.celos.responder(vaca.id, respuesta)
         vaca.buzzer_silenciado = True
         vaca.alerta_pendiente = False
 
@@ -517,5 +523,6 @@ class SimuladorSistema:
             "eventos": list(self.eventos),
             "mensajes": list(self.mensajes),
             "respuestas": list(self.respuestas),
+            "episodios": list(self.celos.episodios),
             "intervalo_publicacion_ms": self.intervalo_publicacion_ms,
         }
