@@ -3,6 +3,7 @@
 # La leche tiene su propia pantalla: aquí solo está lo que importa del animal.
 #
 # Organización (ResponsiveRow = gestor de geometría adaptable de 12 columnas):
+#   Fila 0: botones para cambiar de vaca (una por cada vaca del rebaño)
 #   Fila 1: estado (semáforo)           |  4 tarjetas de variables
 #   Fila 2: gráfica de actividad        |  medidor de la razón
 #   Fila 3: movimiento instantáneo (ancho completo)
@@ -15,6 +16,7 @@ from componentes.tarjetas import TarjetaDato, Chip
 from componentes.semaforo import SemaforoVisual
 from componentes.graficas import GraficaLineas
 from componentes.medidor import MedidorRazon
+from componentes.botones_vaca import BotonesVaca
 
 # Cuántas columnas (de 12) ocupa cada bloque según el ancho de pantalla
 ANCHO_GRANDE = {"xs": 12, "lg": 8}
@@ -23,7 +25,9 @@ ANCHO_PEQUENO = {"xs": 12, "lg": 4}
 
 class VistaVaca(VistaBase):
 
-    def __init__(self):
+    def __init__(self, al_elegir_vaca):
+        # Se crea ANTES de super().__init__, porque construir() lo usa
+        self.botones_vaca = BotonesVaca(al_elegir_vaca)
         super().__init__(
             titulo="Vaca",
             subtitulo="Actividad medida por el collar y detección de posible celo",
@@ -35,6 +39,7 @@ class VistaVaca(VistaBase):
     # =============================================================
     def construir(self):
         return [
+            self.botones_vaca.control,
             ft.ResponsiveRow(spacing=16, run_spacing=16, controls=[
                 self._tarjeta_estado(), self._tarjetas_variables(),
             ]),
@@ -132,6 +137,7 @@ class VistaVaca(VistaBase):
     # Actualización periódica (la llama la aplicación cada 0.5 s)
     # =============================================================
     def actualizar(self, d):
+        self.botones_vaca.actualizar(d)
         vaca = d["vaca"]
         self.texto_titulo.value = vaca["nombre"]
         self.texto_subtitulo.value = (f"Vaca #{vaca['id']} · actividad medida por su collar "

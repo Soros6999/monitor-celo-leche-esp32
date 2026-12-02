@@ -51,7 +51,7 @@ class AplicacionMonitor:
         self.vistas = [
             VistaRebano(self.simulador, al_cambiar=self._refrescar, notificar=self.notificar,
                         al_ver_vaca=self._ver_vaca),
-            VistaVaca(),
+            VistaVaca(al_elegir_vaca=self._elegir_vaca),
             VistaLeche(),
             VistaHistorial(notificar=self.notificar),
             VistaEventos(),
