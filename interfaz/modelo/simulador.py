@@ -26,6 +26,7 @@ from datetime import datetime, timedelta
 
 import config
 from modelo.balanza import BalanzaSimulada
+from modelo.episodios import RegistroCelos
 from modelo.vaca import Vaca
 from validacion import validar_nombre
 
@@ -72,8 +73,10 @@ class SimuladorSistema:
         self.eventos = []                 # Lista de Evento
         self.mensajes = []                # Últimos mensajes "publicados" por MQTT
         self.respuestas = []              # Respuestas del ganadero a las alertas de celo
+        self.celos = RegistroCelos()      # Historial del celo: un registro por episodio
 
         self._cargar_ordenos_de_ejemplo()
+        self.celos.cargar_ejemplos()
         self.registrar_evento(config.EVENTO_SISTEMA, "Sistema iniciado con datos simulados")
         self.registrar_evento(config.EVENTO_CONEXION, "Conectado al broker (simulado)")
         self._publicar(config.TOPICO_CONEXION, "conectado")
@@ -89,20 +92,24 @@ class SimuladorSistema:
     def buscar_vaca(self, identificador):
         return next((v for v in self.vacas if v.id == identificador), None)
 
-    def registrar_vaca(self, nombre):
+    def registrar_vaca(self, nombre=""):
         """Agrega una vaca al rebaño (máximo MAX_VACAS). Devuelve (ok, texto).
 
-        El modelo vuelve a validar el nombre: no confía en que la vista lo hizo.
+        El nombre es opcional: si viene vacío, la vaca se llama «Vaca 02»,
+        «Vaca 03»... Si se escribe uno, el modelo lo vuelve a validar (no
+        confía en que la vista lo hizo).
         """
         if len(self.vacas) >= config.MAX_VACAS:
             return False, f"El rebaño ya tiene el máximo de {config.MAX_VACAS} vacas"
+        # Un identificador nuevo (02, 03...) que nunca se reutiliza: así los
+        # ordeños de una vaca que salió no se mezclan con los de una nueva
+        identificador = f"{self._siguiente_id:02d}"
+        if not (nombre or "").strip():
+            nombre = f"Vaca {identificador}"
         nombre, error = validar_nombre(nombre, [v.nombre for v in self.vacas],
                                        *config.LARGO_NOMBRE_VACA)
         if error:
             return False, error
-        # Un identificador nuevo (02, 03...) que nunca se reutiliza: así los
-        # ordeños de una vaca que salió no se mezclan con los de una nueva
-        identificador = f"{self._siguiente_id:02d}"
         self._siguiente_id += 1
         vaca = Vaca(identificador, nombre, random.uniform(*config.FACTOR_INDIVIDUAL))
         self.vacas.append(vaca)
@@ -120,6 +127,7 @@ class SimuladorSistema:
         if self.modo == config.MODO_ESCENARIO and self.vaca_escenario is vaca:
             return False, f"Detenga el escenario antes de quitar a {vaca.etiqueta}"
         self.vacas.remove(vaca)
+        self.celos.cerrar(vaca.id, self.tiempo)
         if self.id_seleccionada == identificador:
             self.id_seleccionada = self.vacas[0].id
         self.registrar_evento(config.EVENTO_SISTEMA, f"{vaca.etiqueta} salió del rebaño")
@@ -196,6 +204,7 @@ class SimuladorSistema:
         if m.estado != config.ESTADO_CELO:
             vaca.buzzer_silenciado = False
             vaca.alerta_pendiente = False
+        self.celos.evaluar(vaca, self.tiempo)
 
     def provocar_pico(self, duracion=None, intensidad=None):
         """Un susto en la vaca seleccionada (botón de la pantalla Control)."""
@@ -387,6 +396,7 @@ class SimuladorSistema:
             "vaca": vaca.id,
             "nombre_vaca": vaca.nombre,
         })
+        self.celos.responder(vaca.id, respuesta)
         vaca.buzzer_silenciado = True
         vaca.alerta_pendiente = False
 
@@ -513,5 +523,6 @@ class SimuladorSistema:
             "eventos": list(self.eventos),
             "mensajes": list(self.mensajes),
             "respuestas": list(self.respuestas),
+            "episodios": list(self.celos.episodios),
             "intervalo_publicacion_ms": self.intervalo_publicacion_ms,
         }

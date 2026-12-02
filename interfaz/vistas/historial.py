@@ -1,18 +1,19 @@
 # vistas/historial.py
-# Pantalla Historial: los ordeños de días anteriores y las alertas respondidas.
+# Pantalla Historial: lo que pasó en días anteriores, en dos pestañas.
 #
 # La pantalla Leche muestra lo de HOY; esta muestra la evolución en el tiempo.
 #
 # Organización:
-#   Fila 1: filtros (periodo y origen) y botón Exportar CSV
-#   Fila 2: 4 tarjetas con el resumen del periodo
-#   Fila 3: gráfica de litros por día     |  alertas de celo respondidas
-#   Fila 4: tabla de ordeños (DataTable)
+#   Fila 1: pestañas Ordeños | Celos
+#   Fila 2: filtros (periodo, vaca y origen) y botón Exportar CSV
+#   Pestaña Ordeños: 3 tarjetas, gráfica de litros por día y tabla de ordeños
+#   Pestaña Celos:   componente PanelCelos (tarjetas, gráfica por vaca y tabla)
+# Los filtros de periodo y vaca sirven para las dos pestañas.
 #
 # Datos que usa (de simulador.estado()):
-#   datos["registros"]  -> ordeños: ordeno, fecha, litros, kg, origen
-#   datos["respuestas"] -> respuestas del ganadero: fecha, respuesta, razon
-#   (cada ordeño y cada respuesta dicen de qué vaca son: "vaca" y "nombre_vaca")
+#   datos["registros"] -> ordeños: ordeno, fecha, litros, kg, origen, vaca
+#   datos["episodios"] -> episodios de celo: vaca, inicio, fin, duración,
+#                         estado máximo, razón máxima y respuesta
 
 import os
 from datetime import datetime, timedelta
@@ -22,9 +23,11 @@ import config
 from vistas.base import VistaBase
 from componentes.tarjetas import TarjetaDato
 from componentes.graficas import GraficaBarras
-from exportacion import exportar_csv
+from componentes.panel_celos import PanelCelos
+from exportacion import exportar_csv, exportar_csv_celos
 
 TODOS = "todos"
+ORDENOS, CELOS = "ordenos", "celos"
 DIAS_SEMANA = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
 # Color con que se muestra cada origen en la tabla
 COLOR_ORIGEN = {
@@ -41,10 +44,11 @@ class VistaHistorial(VistaBase):
         self.notificar = notificar        # Muestra un mensaje (SnackBar)
         self._firma = None                # Para reconstruir solo si algo cambió
         self._datos = None
-        self._filtrados = []              # Lo que se ve en la tabla (y lo que se exporta)
+        self._filtrados = []              # Ordeños que se ven en la tabla (y se exportan)
+        self._episodios = []              # Episodios que se ven en la pestaña Celos
         super().__init__(
             titulo="Historial",
-            subtitulo="Producción de leche por día y alertas de celo respondidas",
+            subtitulo="Ordeños y episodios de celo de cada vaca",
             icono=ft.Icons.TABLE_CHART,
         )
 
@@ -52,13 +56,27 @@ class VistaHistorial(VistaBase):
     # Construcción
     # =============================================================
     def construir(self):
-        return [
-            self._barra_filtros(),
+        self.selector_pestana = ft.SegmentedButton(
+            selected=[ORDENOS],
+            on_change=self._al_cambiar_pestana,
+            segments=[
+                ft.Segment(value=ORDENOS, label="Ordeños", icon=ft.Icons.WATER_DROP),
+                ft.Segment(value=CELOS, label="Celos", icon=ft.Icons.FAVORITE),
+            ],
+        )
+        self.panel_ordenos = ft.Column(spacing=16, controls=[
             self._tarjetas_resumen(),
-            ft.ResponsiveRow(spacing=16, run_spacing=16, controls=[
-                self._tarjeta_grafica(), self._tarjeta_alertas(),
-            ]),
+            self._tarjeta_grafica(),
             self._tarjeta_tabla(),
+        ])
+        # Composición: la pestaña Celos es un componente con el mismo estilo de tarjetas
+        self.panel_celos = PanelCelos(self.tarjeta, self.titulo_tarjeta)
+        self.panel_celos.control.visible = False
+        return [
+            self.selector_pestana,
+            self._barra_filtros(),
+            self.panel_ordenos,
+            self.panel_celos.control,
         ]
 
     def _barra_filtros(self):
@@ -83,7 +101,7 @@ class VistaHistorial(VistaBase):
         )
         self.boton_exportar = ft.Button(
             content="Exportar CSV", icon=ft.Icons.DOWNLOAD,
-            tooltip="Guarda los ordeños de la tabla en un archivo para Excel",
+            tooltip="Guarda lo que se ve en la tabla en un archivo para Excel",
             on_click=self._al_exportar,
         )
         # Sin hijos con expand=True: dentro de un Row(wrap=True) darían error
@@ -93,36 +111,23 @@ class VistaHistorial(VistaBase):
                                 self.boton_exportar])
 
     def _tarjetas_resumen(self):
-        col = {"xs": 6, "md": 3}
+        col = {"xs": 12, "md": 4}
         self.tarjeta_ordenos = TarjetaDato("Ordeños", ft.Icons.FORMAT_LIST_NUMBERED, "", config.AZUL, col)
         self.tarjeta_litros = TarjetaDato("Litros en total", ft.Icons.LOCAL_DRINK, "L", config.AZUL, col)
         self.tarjeta_promedio = TarjetaDato("Promedio por día", ft.Icons.EQUALIZER, "L", config.TEXTO_SEC, col)
-        self.tarjeta_celos = TarjetaDato("Celos confirmados", ft.Icons.FAVORITE, "", config.ROJO, col)
         return ft.ResponsiveRow(spacing=16, run_spacing=16, controls=[
-            self.tarjeta_ordenos.control, self.tarjeta_litros.control,
-            self.tarjeta_promedio.control, self.tarjeta_celos.control,
+            self.tarjeta_ordenos.control, self.tarjeta_litros.control, self.tarjeta_promedio.control,
         ])
 
     def _tarjeta_grafica(self):
         self.grafica_dias = GraficaBarras(color=config.AZUL, unidad="L")
         self.texto_grafica = ft.Text("", size=12, color=config.TEXTO_SEC)
-        tarjeta = self.tarjeta(ft.Column(spacing=12, controls=[
+        return self.tarjeta(ft.Column(spacing=12, controls=[
             self.titulo_tarjeta(f"Litros por día (últimos {config.DIAS_EN_GRAFICA} días)",
                                 ft.Icons.BAR_CHART, config.AZUL),
             self.grafica_dias.control,
             self.texto_grafica,
         ]))
-        tarjeta.col = {"xs": 12, "lg": 8}
-        return tarjeta
-
-    def _tarjeta_alertas(self):
-        self.lista_alertas = ft.Column(spacing=8)
-        tarjeta = self.tarjeta(ft.Column(spacing=12, controls=[
-            self.titulo_tarjeta("Alertas de celo respondidas", ft.Icons.FACT_CHECK, config.ROJO),
-            self.lista_alertas,
-        ]))
-        tarjeta.col = {"xs": 12, "lg": 4}
-        return tarjeta
 
     def _tarjeta_tabla(self):
         estilo_encabezado = ft.TextStyle(size=12, weight=ft.FontWeight.W_600, color=config.TEXTO_SEC)
@@ -165,51 +170,80 @@ class VistaHistorial(VistaBase):
         if self._datos:
             self.actualizar(self._datos)
 
+    def _al_cambiar_pestana(self, e):
+        """Muestra una pestaña y oculta la otra. El filtro de origen es solo de ordeños."""
+        en_celos = self._pestana() == CELOS
+        self.panel_ordenos.visible = not en_celos
+        self.panel_celos.control.visible = en_celos
+        self.selector_origen.visible = not en_celos
+        self._al_cambiar_filtro(e)
+
+    def _pestana(self):
+        seleccion = self.selector_pestana.selected
+        return seleccion[0] if seleccion else ORDENOS
+
     def _al_exportar(self, e):
-        """Evento on_click: exporta exactamente lo que se ve en la tabla."""
-        if not self._filtrados:
-            self.notificar("No hay ordeños para exportar con ese filtro", False)
+        """Evento on_click: exporta exactamente lo que se ve en la pestaña actual."""
+        if self._pestana() == CELOS:
+            filas, que, funcion = self._episodios, "episodios", exportar_csv_celos
+        else:
+            filas, que, funcion = self._filtrados, "ordeños", exportar_csv
+        if not filas:
+            self.notificar(f"No hay {que} para exportar con ese filtro", False)
             return
         try:
-            ruta = exportar_csv(self._filtrados)
+            ruta = funcion(filas)
         except OSError as error:
             self.notificar(f"No se pudo guardar el archivo: {error}", False)
             return
         nombre = os.path.join(config.CARPETA_EXPORTES, os.path.basename(ruta))
-        self.notificar(f"{len(self._filtrados)} ordeños exportados a {nombre}")
+        self.notificar(f"{len(filas)} {que} exportados a {nombre}")
 
     # =============================================================
     # Actualización periódica
     # =============================================================
     def actualizar(self, d):
         self._datos = d
-        registros, respuestas = d["registros"], d["respuestas"]
-        periodo = self._valor_periodo()
+        registros, episodios = d["registros"], d["episodios"]
+        pestana, periodo = self._pestana(), self._valor_periodo()
         self._actualizar_opciones_vaca(d)
         vaca = self.selector_vaca.value or TODOS
         origen = self.selector_origen.value or TODOS
         ultimo = registros[-1]["ordeno"] if registros else None
+        # Los episodios en curso cambian (duración, razón máxima, respuesta): se
+        # resumen en la firma. Son pocos, así que la tupla es pequeña.
+        firma_celos = tuple((e["vaca"], e["fin"] is None, e["estado_max"], e["respuesta"],
+                             round(e["razon_max"], 1), int(e["duracion_s"] // 60)) for e in episodios)
         # La fecha de hoy entra en la firma: a medianoche cambian los días de la gráfica
-        firma = (periodo, vaca, origen, len(registros), ultimo, len(respuestas), datetime.now().date())
+        firma = (pestana, periodo, vaca, origen, len(registros), ultimo, firma_celos,
+                 datetime.now().date())
         if firma == self._firma:
             return                         # Nada nuevo: no se reconstruye
         self._firma = firma
 
+        desde = self._inicio_periodo(periodo)
         if vaca != TODOS:
             registros = [r for r in registros if r["vaca"] == vaca]
-            respuestas = [r for r in respuestas if r["vaca"] == vaca]
-        por_origen = [r for r in registros if origen == TODOS or r["origen"] == origen]
-        desde = self._inicio_periodo(periodo)
-        self._filtrados = [r for r in por_origen if desde is None or r["fecha"] >= desde]
+        self._episodios = [e for e in episodios
+                           if (vaca == TODOS or e["vaca"] == vaca)
+                           and (desde is None or e["inicio"] >= desde)]
+        if pestana == CELOS:
+            # En la gráfica: la vaca filtrada, o todas las del rebaño y las del historial
+            nombres = dict(self._opciones_vaca)
+            if vaca != TODOS:
+                nombres = {vaca: nombres.get(vaca, vaca)}
+            self.panel_celos.actualizar(self._episodios, nombres, len(episodios))
+            return
 
-        self._actualizar_resumen(self._filtrados, respuestas, desde)
+        por_origen = [r for r in registros if origen == TODOS or r["origen"] == origen]
+        self._filtrados = [r for r in por_origen if desde is None or r["fecha"] >= desde]
+        self._actualizar_resumen(self._filtrados)
         self._actualizar_grafica(por_origen)
-        self._actualizar_alertas(respuestas)
-        self._actualizar_tabla(self._filtrados, len(registros))
+        self._actualizar_tabla(self._filtrados, len(d["registros"]))
 
     def _actualizar_opciones_vaca(self, d):
         """Las opciones del filtro solo se rehacen si cambia la lista de vacas."""
-        vacas = {r["vaca"]: r["nombre_vaca"] for r in d["registros"]}
+        vacas = {r["vaca"]: r["nombre_vaca"] for r in d["registros"] + d["episodios"]}
         vacas.update({v["id"]: v["nombre"] for v in d["vacas"]})
         opciones = tuple(sorted(vacas.items()))
         if opciones == self._opciones_vaca:
@@ -234,7 +268,7 @@ class VistaHistorial(VistaBase):
         hoy = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
         return hoy - timedelta(days=dias - 1)
 
-    def _actualizar_resumen(self, filtrados, respuestas, desde):
+    def _actualizar_resumen(self, filtrados):
         litros = sum(r["litros"] for r in filtrados)
         dias_con_ordeno = len({r["fecha"].date() for r in filtrados})
         self.tarjeta_ordenos.actualizar(str(len(filtrados)), "En el periodo elegido")
@@ -244,12 +278,6 @@ class VistaHistorial(VistaBase):
                                              f"En {dias_con_ordeno} días con ordeños")
         else:
             self.tarjeta_promedio.actualizar("--", "Sin ordeños en el periodo")
-
-        en_periodo = [r for r in respuestas if desde is None or r["fecha"] >= desde]
-        confirmados = sum(1 for r in en_periodo if r["respuesta"] == "confirmar")
-        falsas = len(en_periodo) - confirmados
-        self.tarjeta_celos.actualizar(str(confirmados),
-                                      "1 falsa alarma" if falsas == 1 else f"{falsas} falsas alarmas")
 
     def _actualizar_grafica(self, registros):
         """Suma los litros de cada uno de los últimos días (hoy es la última barra)."""
@@ -268,15 +296,6 @@ class VistaHistorial(VistaBase):
                                         f"· mínimo {min(con_datos):.1f} L (días con ordeños)")
         else:
             self.texto_grafica.value = "No hay ordeños en estos días."
-
-    def _actualizar_alertas(self, respuestas):
-        if not respuestas:
-            self.lista_alertas.controls = [ft.Text(
-                "Todavía no hay alertas respondidas. Cuando aparezca un posible celo, "
-                "su respuesta (confirmar o falsa alarma) quedará aquí.",
-                size=13, color=config.TEXTO_SEC)]
-            return
-        self.lista_alertas.controls = [self._fila_alerta(r) for r in reversed(respuestas[-6:])]
 
     def _actualizar_tabla(self, filtrados, total):
         visibles = list(reversed(filtrados))[:config.FILAS_HISTORIAL]   # Más recientes primero
@@ -306,22 +325,3 @@ class VistaHistorial(VistaBase):
             ft.DataCell(ft.Text(f"{r['kg']:.2f}", color=config.TEXTO_SEC)),
             ft.DataCell(origen),
         ])
-
-    def _fila_alerta(self, r):
-        confirmado = r["respuesta"] == "confirmar"
-        color = config.ROJO if confirmado else config.TEXTO_SEC
-        return ft.Container(
-            padding=ft.Padding.symmetric(horizontal=12, vertical=10),
-            border_radius=10,
-            bgcolor=config.PANEL_2,
-            border=ft.Border.only(left=ft.BorderSide(3, color)),
-            content=ft.Row(spacing=12, controls=[
-                ft.Icon(ft.Icons.FAVORITE if confirmado else ft.Icons.DO_NOT_DISTURB_ON_OUTLINED,
-                        size=18, color=color),
-                ft.Column(spacing=2, expand=True, controls=[
-                    ft.Text(("Celo confirmado" if confirmado else "Falsa alarma") + f" · {r['nombre_vaca']}",
-                            size=13, color=config.TEXTO),
-                    ft.Text(f"{r['fecha']:%d/%m %H:%M} · razón {r['razon']:.2f}", size=11, color=config.TEXTO_SEC),
-                ]),
-            ]),
-        )

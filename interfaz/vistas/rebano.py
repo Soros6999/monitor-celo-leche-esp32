@@ -42,9 +42,9 @@ class VistaRebano(VistaBase):
     def _tarjeta_registro(self):
         minimo, maximo = config.LARGO_NOMBRE_VACA
         self.campo_nombre = ft.TextField(
-            label="Nombre de la vaca",
-            hint_text="Ej.: Lola",
-            helper=f"Letras, números o espacios · de {minimo} a {maximo} caracteres",
+            label="Nombre (opcional)",
+            hint_text="Vacío: se llamará «Vaca 02», «Vaca 03»…",
+            helper=f"Opcional · letras, números o espacios · de {minimo} a {maximo} caracteres",
             max_length=maximo,
             expand=True,
             dense=True,
@@ -52,7 +52,7 @@ class VistaRebano(VistaBase):
             on_submit=self._registrar,          # Enter registra
         )
         self.boton_registrar = ft.FilledButton(content="Registrar", icon=ft.Icons.ADD,
-                                               on_click=self._registrar, disabled=True)
+                                               on_click=self._registrar)
         self.texto_cupo = ft.Text("", size=13, weight=ft.FontWeight.W_600, color=config.TEXTO)
         self.barra_cupo = ft.ProgressBar(value=0, color=config.ACENTO, bgcolor=config.PANEL_2)
         return self.tarjeta(ft.Column(spacing=12, controls=[
@@ -74,14 +74,19 @@ class VistaRebano(VistaBase):
     # Eventos
     # =============================================================
     def _validar_nombre(self, e=None):
-        """Revisa el campo en cada tecla: muestra el error y habilita el botón."""
+        """Revisa el campo en cada tecla: muestra el error y habilita el botón.
+
+        El nombre es opcional: vacío es válido (el modelo le pone «Vaca NN»).
+        Solo se valida cuando el usuario escribe algo.
+        """
+        texto = (self.campo_nombre.value or "").strip()
         if self._lleno:
             nombre, error = None, f"El rebaño está completo (máximo {config.MAX_VACAS})"
+        elif texto == "":
+            nombre, error = "", None
         else:
-            nombre, error = validar_nombre(self.campo_nombre.value, self._nombres,
-                                           *config.LARGO_NOMBRE_VACA)
-        # Con el campo vacío no se muestra error (todavía no ha escrito nada)
-        self.campo_nombre.error = error if (self.campo_nombre.value or "").strip() else None
+            nombre, error = validar_nombre(texto, self._nombres, *config.LARGO_NOMBRE_VACA)
+        self.campo_nombre.error = error if texto else None
         self.boton_registrar.disabled = error is not None
         return nombre, error
 
@@ -95,7 +100,6 @@ class VistaRebano(VistaBase):
         if ok:
             self.campo_nombre.value = ""
             self.campo_nombre.error = None
-            self.boton_registrar.disabled = True
         self.al_cambiar()
 
     def _ver(self, identificador):
@@ -156,4 +160,7 @@ class VistaRebano(VistaBase):
             self.boton_registrar.disabled = True
         else:
             minimo, maximo = config.LARGO_NOMBRE_VACA
-            self.campo_nombre.helper = f"Letras, números o espacios · de {minimo} a {maximo} caracteres"
+            self.campo_nombre.helper = (f"Opcional · letras, números o espacios · "
+                                        f"de {minimo} a {maximo} caracteres")
+            if not (self.campo_nombre.value or "").strip():
+                self.boton_registrar.disabled = False
