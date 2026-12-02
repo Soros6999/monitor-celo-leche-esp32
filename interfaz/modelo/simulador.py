@@ -89,20 +89,24 @@ class SimuladorSistema:
     def buscar_vaca(self, identificador):
         return next((v for v in self.vacas if v.id == identificador), None)
 
-    def registrar_vaca(self, nombre):
+    def registrar_vaca(self, nombre=""):
         """Agrega una vaca al rebaño (máximo MAX_VACAS). Devuelve (ok, texto).
 
-        El modelo vuelve a validar el nombre: no confía en que la vista lo hizo.
+        El nombre es opcional: si viene vacío, la vaca se llama «Vaca 02»,
+        «Vaca 03»... Si se escribe uno, el modelo lo vuelve a validar (no
+        confía en que la vista lo hizo).
         """
         if len(self.vacas) >= config.MAX_VACAS:
             return False, f"El rebaño ya tiene el máximo de {config.MAX_VACAS} vacas"
+        # Un identificador nuevo (02, 03...) que nunca se reutiliza: así los
+        # ordeños de una vaca que salió no se mezclan con los de una nueva
+        identificador = f"{self._siguiente_id:02d}"
+        if not (nombre or "").strip():
+            nombre = f"Vaca {identificador}"
         nombre, error = validar_nombre(nombre, [v.nombre for v in self.vacas],
                                        *config.LARGO_NOMBRE_VACA)
         if error:
             return False, error
-        # Un identificador nuevo (02, 03...) que nunca se reutiliza: así los
-        # ordeños de una vaca que salió no se mezclan con los de una nueva
-        identificador = f"{self._siguiente_id:02d}"
         self._siguiente_id += 1
         vaca = Vaca(identificador, nombre, random.uniform(*config.FACTOR_INDIVIDUAL))
         self.vacas.append(vaca)
