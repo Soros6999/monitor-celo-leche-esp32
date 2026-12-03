@@ -87,6 +87,8 @@ TOPICO_ESTADO = PREFIJO + "/celo/vaca01/estado"
 TOPICO_PESO = PREFIJO + "/leche/balanza/peso"
 TOPICO_REGISTRO = PREFIJO + "/leche/balanza/registro"
 TOPICO_CONEXION = PREFIJO + "/sistema/esp32/conexion"
+# Respuesta a cada comando: la interfaz sabe si la ESP32 lo aplicó o lo rechazó
+TOPICO_RESPUESTA = PREFIJO + "/sistema/esp32/respuesta"
 
 # Tópicos App -> ESP32
 TOPICO_CFG_UMBRAL = PREFIJO + "/celo/vaca01/config/umbral"

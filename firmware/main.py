@@ -6,7 +6,7 @@
 #   Tarea 3: cada 10 s, evaluar la actividad, actualizar LEDs/buzzer y publicar.
 #   Tarea 4: cada 2 s (ajustable por MQTT), publicar el peso de la leche.
 #   Tarea 5: si se presiona el botón, registrar el ordeño y publicarlo.
-#   Tarea 6: revisar comandos MQTT y reconectar si hace falta.
+#   Tarea 6: revisar comandos MQTT (y responder cada uno) y reconectar si hace falta.
 #   Tarea 7: mantener el sonido intermitente del buzzer.
 
 import time
@@ -55,41 +55,63 @@ intervalo_publicacion = config.INTERVALO_PUBLICACION_MS
 
 
 # ---------- Comandos recibidos desde la aplicación ----------
-def procesar_comando(topico, mensaje):
-    """Ejecuta la orden según el tópico por el que llegó."""
+def ejecutar_comando(topico, mensaje):
+    """Ejecuta la orden según el tópico por el que llegó.
+
+    Devuelve (ok, texto): el resultado se publica en TOPICO_RESPUESTA para
+    que la interfaz muestre si el comando se aplicó o se rechazó aquí.
+    """
     global intervalo_publicacion
-    print("Comando recibido:", topico, "=", mensaje)
 
     if topico == config.TOPICO_CFG_UMBRAL:
         valor = float(mensaje)
         if monitor.cambiar_umbral_celo(valor):
-            print("Umbral de celo cambiado a", valor)
-        else:
-            print("Umbral rechazado: debe ser mayor que", monitor.umbral_alta)
+            return True, "Umbral de celo cambiado a {:.2f}".format(valor)
+        return False, "Umbral rechazado: debe ser mayor que {}".format(monitor.umbral_alta)
 
-    elif topico == config.TOPICO_CFG_MUESTREO:
+    if topico == config.TOPICO_CFG_MUESTREO:
         valor = int(mensaje)
-        if valor >= 500:                    # Mínimo 0.5 s para no saturar el broker
-            intervalo_publicacion = valor
-            print("Intervalo de publicación:", valor, "ms")
+        if valor < 500:                     # Mínimo 0.5 s para no saturar el broker
+            return False, "Intervalo rechazado: el mínimo es 500 ms"
+        intervalo_publicacion = valor
+        return True, "Intervalo de publicación: {} ms".format(valor)
 
-    elif topico == config.TOPICO_CMD_TARA:
+    if topico == config.TOPICO_CMD_TARA:
         balanza.tara()
-        print("Tara realizada")
+        return True, "Tara realizada: la balanza quedó en cero"
 
-    elif topico == config.TOPICO_CMD_CALIBRAR:
+    if topico == config.TOPICO_CMD_CALIBRAR:
         peso = float(mensaje)               # Peso conocido en kg sobre la balanza
         if balanza.calibrar(peso):
-            print("Calibrada. Nuevo factor:", balanza.factor)
-        else:
-            print("Calibración inválida")
+            return True, "Balanza calibrada con {:.2f} kg (factor {:.1f})".format(peso, balanza.factor)
+        return False, "Calibración rechazada: ponga el peso conocido sobre la balanza"
 
-    elif topico == config.TOPICO_CMD_BUZZER:
+    if topico == config.TOPICO_CMD_BUZZER:
         if mensaje.lower() == "silenciar":
             buzzer.silenciar(True)
-        elif mensaje.lower() == "activar":
+            return True, "Buzzer silenciado"
+        if mensaje.lower() == "activar":
             buzzer.silenciar(False)
-        print("Buzzer:", mensaje)
+            return True, "Buzzer activado"
+        return False, "Buzzer: se esperaba silenciar o activar"
+
+    return False, "Comando desconocido"
+
+
+def procesar_comando(topico, mensaje):
+    """Callback del cliente MQTT: ejecuta el comando y publica la respuesta."""
+    print("Comando recibido:", topico, "=", mensaje)
+    try:
+        ok, texto = ejecutar_comando(topico, mensaje)
+    except (ValueError, OSError) as e:      # Número mal escrito o HX711 sin respuesta
+        ok, texto = False, "Comando inválido: {}".format(e)
+    print("  ->", texto)
+    # Sin el prefijo: la interfaz solo necesita saber qué comando fue
+    mqtt.publicar(config.TOPICO_RESPUESTA, {
+        "comando": topico.replace(config.PREFIJO + "/", ""),
+        "ok": ok,
+        "texto": texto,
+    })
 
 
 mqtt = ClienteMQTT(
