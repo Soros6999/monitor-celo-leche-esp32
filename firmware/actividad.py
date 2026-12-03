@@ -36,6 +36,10 @@ class MonitorActividad:
         self.muestras = 0
         self.inicio_ventana = time.ticks_ms()
 
+        # Movimiento de las últimas muestras: se publica cada segundo para que
+        # la interfaz dibuje la gráfica en vivo (la ventana de 10 s es lenta)
+        self.recientes = []
+
         # Resultados de la última ventana completa
         self.actividad = 0.0
         self.razon = 0.0
@@ -50,8 +54,23 @@ class MonitorActividad:
     def agregar_muestra(self, ax, ay, az):
         """Suma el movimiento de una lectura del acelerómetro."""
         magnitud = math.sqrt(ax * ax + ay * ay + az * az)
-        self.suma += abs(magnitud - 1.0)
+        movimiento = abs(magnitud - 1.0)
+        self.suma += movimiento
         self.muestras += 1
+        self.recientes.append(movimiento)
+        if len(self.recientes) > 20:        # Tope: si no hay conexión no crece sin límite
+            self.recientes.pop(0)
+
+    def tomar_recientes(self):
+        """Entrega las muestras acumuladas desde la última vez y las borra."""
+        muestras = self.recientes
+        self.recientes = []
+        return muestras
+
+    def progreso_ventana(self):
+        """Fracción (0 a 1) de la ventana actual que ya transcurrió."""
+        transcurrido = time.ticks_diff(time.ticks_ms(), self.inicio_ventana)
+        return min(transcurrido / self.ventana_ms, 1.0)
 
     def actualizar(self):
         """Cierra la ventana si ya pasaron 'ventana_ms'.

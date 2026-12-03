@@ -8,6 +8,8 @@
 #   Tarea 5: si se presiona el botón, registrar el ordeño y publicarlo.
 #   Tarea 6: revisar comandos MQTT (y responder cada uno) y reconectar si hace falta.
 #   Tarea 7: mantener el sonido intermitente del buzzer.
+#   Tarea 8: cada 1 s, publicar el movimiento de las últimas muestras y el
+#            avance de la ventana (también durante la calibración).
 
 import time
 from machine import Pin, I2C
@@ -132,6 +134,7 @@ print("Calibrando actividad durante", segundos, "s. Mantén el sensor quieto..."
 
 ultima_lectura_mpu = time.ticks_ms()
 ultima_publicacion_peso = time.ticks_ms()
+ultima_publicacion_movimiento = time.ticks_ms()
 monitor.inicio_ventana = time.ticks_ms()    # La ventana empieza tras conectar
 
 # ---------- Bucle principal ----------
@@ -205,5 +208,16 @@ while True:
 
     # Tarea 7: buzzer intermitente
     buzzer.actualizar()
+
+    # Tarea 8: movimiento en vivo. Sin esto la interfaz no ve nada durante
+    # los 30 s de calibración y solo se entera de un cambio cada 10 s.
+    if time.ticks_diff(ahora, ultima_publicacion_movimiento) >= config.INTERVALO_MOVIMIENTO_MS:
+        ultima_publicacion_movimiento = ahora
+        mqtt.publicar(config.TOPICO_MOVIMIENTO, {
+            "muestras": [round(m, 4) for m in monitor.tomar_recientes()],
+            "progreso": round(monitor.progreso_ventana(), 2),
+            "calibrando": monitor.calibrando,
+            "ventanas_calibradas": monitor.ventanas_calibradas,
+        })
 
     time.sleep_ms(5)

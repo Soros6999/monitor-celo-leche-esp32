@@ -77,6 +77,7 @@ MQTT_PING_MS = 30000                # Ping para mantener viva la conexión
 MQTT_REINTENTO_MS = 15000           # Si se cae la conexión, reintentar cada 15 s
 WIFI_TIMEOUT_MS = 10000             # Tiempo máximo esperando el WiFi
 INTERVALO_PUBLICACION_MS = 2000     # Cada cuánto se envía el peso (cambiable por MQTT)
+INTERVALO_MOVIMIENTO_MS = 1000      # Cada cuánto se envían las muestras del acelerómetro
 
 # Prefijo único para no mezclarse con otros usuarios del broker público
 PREFIJO = "utp_prog2_rt"
@@ -84,6 +85,7 @@ PREFIJO = "utp_prog2_rt"
 # Tópicos ESP32 -> App
 TOPICO_ACTIVIDAD = PREFIJO + "/celo/vaca01/actividad"
 TOPICO_ESTADO = PREFIJO + "/celo/vaca01/estado"
+TOPICO_MOVIMIENTO = PREFIJO + "/celo/vaca01/movimiento"   # Cada segundo (gráfica en vivo)
 TOPICO_PESO = PREFIJO + "/leche/balanza/peso"
 TOPICO_REGISTRO = PREFIJO + "/leche/balanza/registro"
 TOPICO_CONEXION = PREFIJO + "/sistema/esp32/conexion"
