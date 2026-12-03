@@ -42,6 +42,10 @@ class Evento:
 
 class SimuladorSistema:
 
+    # De dónde vienen los datos. SistemaMQTT (la subclase que se conecta a la
+    # ESP32) lo cambia; las pantallas lo usan para explicarle al usuario.
+    ORIGEN = config.ORIGEN_SIMULACION
+
     def __init__(self):
         # El rebaño empieza con la vaca 01, la del prototipo físico
         self.vacas = [Vaca("01", "Vaca 01")]
@@ -74,6 +78,7 @@ class SimuladorSistema:
         self.mensajes = []                # Últimos mensajes "publicados" por MQTT
         self.respuestas = []              # Respuestas del ganadero a las alertas de celo
         self.celos = RegistroCelos()      # Historial del celo: un registro por episodio
+        self.avisos = []                  # (texto, ok) que la interfaz debe mostrar una vez
 
         self._cargar_ordenos_de_ejemplo()
         self.celos.cargar_ejemplos()
@@ -166,11 +171,19 @@ class SimuladorSistema:
 
         # Tarea 2: leer la balanza (una sola, compartida)
         self.balanza.actualizar()
-        self.lecturas_kg.append(self.balanza.lecturas[-1])
+        if self.balanza.lecturas:
+            self.lecturas_kg.append(self.balanza.lecturas[-1])
         if len(self.lecturas_kg) > config.LECTURAS_EN_GRAFICA:
             self.lecturas_kg.pop(0)
 
-        # Tarea 4: publicar el peso cada intervalo
+        self._publicar_peso(dt)
+
+    def _publicar_peso(self, dt):
+        """Tarea 4 del firmware: publicar el peso cada intervalo.
+
+        Es un método aparte porque con la ESP32 real el peso lo publica ella:
+        SistemaMQTT lo sobrescribe para no hacerlo dos veces.
+        """
         self._acumulado_publicacion += dt * 1000
         if self._acumulado_publicacion >= self.intervalo_publicacion_ms:
             self._acumulado_publicacion = 0.0
@@ -184,12 +197,9 @@ class SimuladorSistema:
         m = vaca.monitor
         if m.calibrando:
             return
-        self._publicar(vaca.topico("actividad"), {
-            "actividad": round(m.actividad, 4),
-            "linea_base": round(m.linea_base, 4),
-            "razon": round(m.razon, 2),
-        })
-        self._publicar(vaca.topico("estado"), {"estado": m.estado, "umbral": m.umbral_celo})
+        if not vaca.remota:
+            # Una vaca remota ya publicó sus datos desde la ESP32
+            self._publicar_ventana(vaca)
 
         if estado_anterior == config.ESTADO_CALIBRANDO:
             self.registrar_evento(config.EVENTO_SISTEMA,
@@ -205,6 +215,16 @@ class SimuladorSistema:
             vaca.buzzer_silenciado = False
             vaca.alerta_pendiente = False
         self.celos.evaluar(vaca, self.tiempo)
+
+    def _publicar_ventana(self, vaca):
+        """Lo que publica el collar al cerrar cada ventana (tarea 3 del firmware)."""
+        m = vaca.monitor
+        self._publicar(vaca.topico("actividad"), {
+            "actividad": round(m.actividad, 4),
+            "linea_base": round(m.linea_base, 4),
+            "razon": round(m.razon, 2),
+        })
+        self._publicar(vaca.topico("estado"), {"estado": m.estado, "umbral": m.umbral_celo})
 
     def provocar_pico(self, duracion=None, intensidad=None):
         """Un susto en la vaca seleccionada (botón de la pantalla Control)."""
@@ -421,6 +441,12 @@ class SimuladorSistema:
     # =============================================================
     # Registro de eventos y mensajes
     # =============================================================
+    def tomar_avisos(self):
+        """Mensajes que la interfaz muestra UNA vez (por ejemplo, la respuesta
+        de la ESP32 a un comando, que llega después de enviarlo)."""
+        avisos, self.avisos = self.avisos, []
+        return avisos
+
     def registrar_evento(self, tipo, mensaje):
         self.eventos.append(Evento(tipo, mensaje))
         if len(self.eventos) > config.EVENTOS_GUARDADOS:
@@ -472,8 +498,9 @@ class SimuladorSistema:
             "tiempo": self.tiempo,
             "velocidad": self.velocidad,
             "conectado": self.conectado,
+            "origen": self.ORIGEN,
             # Rebaño
-            "vaca": {"id": v.id, "nombre": v.nombre, "etiqueta": v.etiqueta},
+            "vaca": {"id": v.id, "nombre": v.nombre, "etiqueta": v.etiqueta, "remota": v.remota},
             "max_vacas": config.MAX_VACAS,
             "vacas": [x.resumen(sum(r["litros"] for r in self.registros
                                     if r["vaca"] == x.id and r["fecha"].date() == hoy))

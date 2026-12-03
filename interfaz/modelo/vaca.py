@@ -19,6 +19,9 @@ from modelo.actividad import MonitorActividad
 
 class Vaca:
 
+    # ¿Sus datos vienen de un collar real (ESP32) por MQTT? Ver modelo/remotos.py
+    remota = False
+
     def __init__(self, identificador, nombre, factor_individual=1.0):
         self.id = identificador            # "01", "02"... (va en los tópicos)
         self.nombre = nombre               # Nombre que le pone el ganadero
@@ -150,4 +153,5 @@ class Vaca:
             "alarma": m.estado == config.ESTADO_CELO,
             "buzzer_silenciado": self.buzzer_silenciado,
             "litros_hoy": litros_hoy,
+            "remota": self.remota,
         }

@@ -116,6 +116,10 @@ class AplicacionMonitor:
                 traceback.print_exc()
 
     def _refrescar(self):
+        # Avisos que llegan sin que el usuario haga nada (p. ej. la respuesta
+        # de la ESP32 a un comando): se muestran una sola vez
+        for texto, ok in self.simulador.tomar_avisos():
+            self.notificar(texto, ok)
         datos = self.simulador.estado()
         self.barra_estado.actualizar(datos)
         self.banner_alarma.actualizar(datos)
