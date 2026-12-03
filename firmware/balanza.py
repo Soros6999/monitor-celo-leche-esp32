@@ -40,9 +40,14 @@ class Balanza:
         self.lecturas = []
 
     def calibrar(self, peso_kg):
-        """Calcula el factor con un peso conocido puesto sobre la balanza."""
+        """Calcula el factor con un peso conocido puesto sobre la balanza.
+
+        Con la balanza vacía la lectura neta es casi cero (solo ruido) y el
+        factor saldría absurdo. Antes solo se rechazaba crudo == 0; ahora se
+        exige una lectura equivalente a más de 100 g, igual que en la interfaz.
+        """
         crudo = self._promedio_crudo() - self.offset
-        if peso_kg <= 0 or crudo == 0:
+        if peso_kg <= 0 or crudo <= 0.1 * self.factor:
             return False
         self.factor = crudo / peso_kg
         self.lecturas = []
