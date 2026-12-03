@@ -16,3 +16,4 @@ Thumbs.db
 
 # Archivos CSV exportados desde la interfaz
 interfaz/exportes/
+.pytest_cache/
