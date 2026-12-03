@@ -3,6 +3,8 @@
 # Igual que en el firmware: todo lo que se puede ajustar (colores, tamaños,
 # tiempos, umbrales) vive aquí, para que un cambio sea editar una sola línea.
 
+import os
+
 # ---------------------------------------------------------------
 # VENTANA
 # ---------------------------------------------------------------
@@ -158,7 +160,37 @@ TOPICO_CFG_MUESTREO = PREFIJO + "/celo/vaca01/config/muestreo"
 TOPICO_CMD_TARA = PREFIJO + "/leche/balanza/cmd/tara"
 TOPICO_CMD_CALIBRAR = PREFIJO + "/leche/balanza/cmd/calibrar"
 TOPICO_CMD_BUZZER = PREFIJO + "/sistema/esp32/cmd/buzzer"
+TOPICO_CMD_REGISTRAR = PREFIJO + "/leche/balanza/cmd/registrar"   # Igual que el pulsador
+TOPICO_MOVIMIENTO = topico_vaca("01", "movimiento")            # Muestras cada 1 s
+TOPICO_RESPUESTA = PREFIJO + "/sistema/esp32/respuesta"        # Resultado de cada comando
 MENSAJES_GUARDADOS = 60           # Últimos mensajes MQTT que se conservan
+
+# ---------------------------------------------------------------
+# CONEXIÓN REAL CON LA ESP32 (modo ESP32)
+# ---------------------------------------------------------------
+# Broker público: Wokwi no puede ver un broker instalado en el PC.
+# La variable de entorno MONITOR_BROKER permite usar otro (por ejemplo, uno
+# local para pruebas) sin editar el código.
+MQTT_BROKER = os.environ.get("MONITOR_BROKER", "broker.hivemq.com")
+MQTT_PUERTO = 1883
+MQTT_KEEPALIVE_S = 60
+MQTT_CLIENTE_ID = "interfaz_utp"  # Se le agrega un sufijo aleatorio (debe ser único)
+VACA_ESP32 = "01"                 # La vaca cuyo collar es la ESP32 de Wokwi
+# Lo que la interfaz escucha: solo lo que PUBLICA la ESP32. Así no recibe de
+# vuelta sus propios comandos ni lo que publican las vacas simuladas.
+TOPICOS_DESDE_ESP32 = [
+    TOPICO_ACTIVIDAD, TOPICO_ESTADO, TOPICO_MOVIMIENTO, TOPICO_PESO,
+    TOPICO_REGISTRO, TOPICO_CONEXION, TOPICO_RESPUESTA,
+]
+# Comandos que van a la ESP32 de verdad (el umbral de las demás vacas es local)
+COMANDOS_ESP32 = [
+    TOPICO_CFG_UMBRAL, TOPICO_CFG_MUESTREO, TOPICO_CMD_TARA,
+    TOPICO_CMD_CALIBRAR, TOPICO_CMD_REGISTRAR, TOPICO_CMD_BUZZER,
+]
+
+# Origen de los datos
+ORIGEN_SIMULACION = "simulacion"
+ORIGEN_ESP32 = "esp32"
 
 # ---------------------------------------------------------------
 # EVENTOS
