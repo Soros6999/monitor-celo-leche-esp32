@@ -5,7 +5,7 @@
 #   Tarea 2: leer la balanza cuando el HX711 tenga un dato listo.
 #   Tarea 3: cada 10 s, evaluar la actividad, actualizar LEDs/buzzer y publicar.
 #   Tarea 4: cada 2 s (ajustable por MQTT), publicar el peso de la leche.
-#   Tarea 5: si se presiona el botón, registrar el ordeño y publicarlo.
+#   Tarea 5: si se presiona el botón (o llega cmd/registrar), registrar el ordeño y publicarlo.
 #   Tarea 6: revisar comandos MQTT (y responder cada uno) y reconectar si hace falta.
 #   Tarea 7: mantener el sonido intermitente del buzzer.
 #   Tarea 8: cada 1 s, publicar el movimiento de las últimas muestras y el
@@ -56,6 +56,26 @@ registros = []              # Litros de cada ordeño registrado
 intervalo_publicacion = config.INTERVALO_PUBLICACION_MS
 
 
+# ---------- Registro del ordeño (pulsador o comando) ----------
+def registrar_ordeno():
+    """Guarda los litros del balde si el peso está estable y lo publica.
+
+    La usan el pulsador y el comando cmd/registrar: una sola función para
+    que las dos formas de registrar sigan exactamente la misma regla.
+    """
+    if not balanza.es_estable() or balanza.litros() <= 0.05:
+        return False, "No se registró: el peso no está estable o el balde está vacío"
+    litros = balanza.litros()
+    registros.append(litros)
+    mqtt.publicar(config.TOPICO_REGISTRO, {
+        "ordeno": len(registros),
+        "litros": round(litros, 2),
+        "total": round(sum(registros), 2),
+    })
+    return True, "Ordeño #{} registrado: {:.2f} L (total {:.2f} L)".format(
+        len(registros), litros, sum(registros))
+
+
 # ---------- Comandos recibidos desde la aplicación ----------
 def ejecutar_comando(topico, mensaje):
     """Ejecuta la orden según el tópico por el que llegó.
@@ -87,6 +107,9 @@ def ejecutar_comando(topico, mensaje):
         if balanza.calibrar(peso):
             return True, "Balanza calibrada con {:.2f} kg (factor {:.1f})".format(peso, balanza.factor)
         return False, "Calibración rechazada: ponga el peso conocido sobre la balanza"
+
+    if topico == config.TOPICO_CMD_REGISTRAR:
+        return registrar_ordeno()
 
     if topico == config.TOPICO_CMD_BUZZER:
         if mensaje.lower() == "silenciar":
@@ -121,7 +144,7 @@ mqtt = ClienteMQTT(
     config.MQTT_BROKER, config.MQTT_PUERTO, config.MQTT_CLIENTE_ID,
     config.TOPICO_CONEXION,
     [config.TOPICO_CFG_UMBRAL, config.TOPICO_CFG_MUESTREO, config.TOPICO_CMD_TARA,
-     config.TOPICO_CMD_CALIBRAR, config.TOPICO_CMD_BUZZER],
+     config.TOPICO_CMD_CALIBRAR, config.TOPICO_CMD_REGISTRAR, config.TOPICO_CMD_BUZZER],
     procesar_comando,
     config.MQTT_KEEPALIVE_S, config.MQTT_PING_MS,
     config.MQTT_REINTENTO_MS, config.WIFI_TIMEOUT_MS,
@@ -190,18 +213,8 @@ while True:
 
     # Tarea 5: registrar el ordeño con el pulsador
     if boton.fue_presionado():
-        if balanza.es_estable() and balanza.litros() > 0:
-            litros = balanza.litros()
-            registros.append(litros)
-            print(">>> Ordeño #{} registrado: {:.2f} L | Total: {:.2f} L".format(
-                len(registros), litros, sum(registros)))
-            mqtt.publicar(config.TOPICO_REGISTRO, {
-                "ordeno": len(registros),
-                "litros": round(litros, 2),
-                "total": round(sum(registros), 2),
-            })
-        else:
-            print(">>> No se registró: el peso no está estable o la balanza está vacía")
+        ok, texto = registrar_ordeno()
+        print(">>>", texto)
 
     # Tarea 6: comandos entrantes y reconexión
     mqtt.revisar()

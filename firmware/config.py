@@ -97,4 +97,5 @@ TOPICO_CFG_UMBRAL = PREFIJO + "/celo/vaca01/config/umbral"
 TOPICO_CFG_MUESTREO = PREFIJO + "/celo/vaca01/config/muestreo"
 TOPICO_CMD_TARA = PREFIJO + "/leche/balanza/cmd/tara"
 TOPICO_CMD_CALIBRAR = PREFIJO + "/leche/balanza/cmd/calibrar"
+TOPICO_CMD_REGISTRAR = PREFIJO + "/leche/balanza/cmd/registrar"   # Igual que el pulsador
 TOPICO_CMD_BUZZER = PREFIJO + "/sistema/esp32/cmd/buzzer"
