@@ -72,7 +72,8 @@ class TarjetaVaca:
         color = config.COLOR_ESTADO[v["estado"]]
         self.punto.bgcolor = color
         self.texto_nombre.value = v["nombre"]
-        self.texto_estado.value = f"#{v['id']} · {config.NOMBRE_ESTADO[v['estado']]}"
+        collar = " · ESP32 (Wokwi)" if v["remota"] else ""
+        self.texto_estado.value = f"#{v['id']} · {config.NOMBRE_ESTADO[v['estado']]}{collar}"
         self.texto_estado.color = color
 
         if v["calibrando"]:
@@ -97,4 +98,5 @@ class TarjetaVaca:
         else:
             self.control.border = ft.Border.all(1, config.BORDE)
         self.chip_seleccionada.control.visible = seleccionada
-        self.boton_quitar.disabled = not puede_quitar
+        # La vaca de la ESP32 no se puede quitar: su collar es el dispositivo real
+        self.boton_quitar.disabled = not puede_quitar or v["remota"]

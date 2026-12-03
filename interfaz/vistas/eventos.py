@@ -36,6 +36,7 @@ class VistaEventos(VistaBase):
     def __init__(self):
         self._firma = None            # Para reconstruir la lista solo si algo cambió
         self._datos = None
+        self.origen = config.ORIGEN_SIMULACION
         super().__init__(
             titulo="Eventos",
             subtitulo="Alertas, comandos, ordeños y comunicación, con fecha y hora",
@@ -100,6 +101,7 @@ class VistaEventos(VistaBase):
     # =============================================================
     def actualizar(self, d):
         self._datos = d
+        self.origen = d["origen"]
         pestana = self.selector_pestana.selected[0] if self.selector_pestana.selected else "eventos"
         es_mqtt = pestana == "mqtt"
         self.selector_tipo.visible = not es_mqtt
@@ -145,7 +147,11 @@ class VistaEventos(VistaBase):
                      if parte in m["topico"]
                      and (not texto or texto in m["topico"].lower() or texto in m["carga"].lower())]
         self.resumen.visible = False
-        self.texto_conteo.value = f"{len(filtrados)} de {len(mensajes)} mensajes publicados por la ESP32 (simulada)"
+        if self.origen == config.ORIGEN_ESP32:
+            fuente = "enviados y recibidos por MQTT (broker real)"
+        else:
+            fuente = "publicados por la ESP32 (simulada)"
+        self.texto_conteo.value = f"{len(filtrados)} de {len(mensajes)} mensajes {fuente}"
         if not filtrados:
             self.lista.controls = [ft.Text("No hay mensajes con ese filtro.", color=config.TEXTO_SEC)]
             return
@@ -182,15 +188,20 @@ class VistaEventos(VistaBase):
         )
 
     def _fila_mensaje(self, m):
+        # Flecha según la dirección: hacia afuera = lo publica la interfaz;
+        # hacia adentro = llegó de la ESP32. El simulador no guarda dirección
+        recibido = m.get("direccion", "recibido") == "recibido"
+        icono = ft.Icons.SOUTH_WEST if recibido else ft.Icons.NORTH_EAST
+        color = config.MORADO if recibido else config.ACENTO
         return ft.Container(
             padding=ft.Padding.symmetric(horizontal=12, vertical=10),
             border_radius=10,
             bgcolor=config.PANEL_2,
-            border=ft.Border.only(left=ft.BorderSide(3, config.MORADO)),
+            border=ft.Border.only(left=ft.BorderSide(3, color)),
             content=ft.Column(spacing=4, controls=[
                 ft.Row(spacing=8, controls=[
-                    ft.Icon(ft.Icons.NORTH_EAST, size=14, color=config.MORADO),
-                    ft.Text(m["topico"], size=12, color=config.MORADO, expand=True, selectable=True),
+                    ft.Icon(icono, size=14, color=color),
+                    ft.Text(m["topico"], size=12, color=color, expand=True, selectable=True),
                     ft.Text(f"{m['fecha']:%H:%M:%S}", size=11, color=config.TEXTO_SEC),
                 ]),
                 ft.Text(m["carga"], size=13, color=config.TEXTO, font_family="monospace", selectable=True),
