@@ -16,4 +16,7 @@ Thumbs.db
 
 # Archivos CSV exportados desde la interfaz
 interfaz/exportes/
+
+# Pruebas
 .pytest_cache/
+pruebas/sensores.json
