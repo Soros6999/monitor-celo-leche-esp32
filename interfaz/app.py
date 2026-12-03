@@ -1,6 +1,7 @@
 # app.py
-# Clase principal de la aplicación: configura la ventana, crea el simulador
-# y las pantallas, maneja la navegación y ejecuta la actualización periódica.
+# Clase principal de la aplicación: configura la ventana, recibe la fuente de
+# datos (simulador o ESP32), crea las pantallas, maneja la navegación y
+# ejecuta la actualización periódica.
 #
 # Diseño adaptable:
 #   - Pantalla ancha (computador): menú lateral (NavigationRail).
@@ -35,16 +36,18 @@ class AplicacionMonitor:
         ("Control", ft.Icons.TUNE_OUTLINED, ft.Icons.TUNE),
     ]
 
-    def __init__(self, page: ft.Page):
+    def __init__(self, page: ft.Page, fuente=None):
         self.page = page
         self.indice = 0          # Sección seleccionada
         self.modo_movil = None   # Se decide según el ancho de la ventana
         self.vaca_en_dialogo = None   # Vaca cuya alerta se está mostrando
 
-        self._configurar_ventana()
+        self.configurar_ventana(page)
 
-        # Fuente de datos: hoy el simulador; en la integración, el cliente MQTT
-        self.simulador = SimuladorSistema()
+        # Fuente de datos: SimuladorSistema o SistemaMQTT (la elige main.py).
+        # Se sigue llamando "simulador" porque SistemaMQTT ES un simulador
+        # (herencia) en el que la vaca 01 y la balanza son reales.
+        self.simulador = fuente or SimuladorSistema()
 
         # Una instancia de cada pantalla (todas heredan de VistaBase)
         # (en el mismo orden que SECCIONES)
@@ -89,18 +92,20 @@ class AplicacionMonitor:
         self.page.run_task(self._ciclo_actualizacion)
 
     # ---------- Configuración ----------
-    def _configurar_ventana(self):
-        self.page.title = config.TITULO_APP
-        self.page.theme_mode = ft.ThemeMode.DARK
-        self.page.bgcolor = config.FONDO
-        self.page.padding = 0
-        self.page.theme = ft.Theme(color_scheme_seed=config.ACENTO)
-        self.page.dark_theme = ft.Theme(color_scheme_seed=config.ACENTO)
+    @staticmethod
+    def configurar_ventana(page):
+        """Estática: main.py la usa también para la pantalla de inicio."""
+        page.title = config.TITULO_APP
+        page.theme_mode = ft.ThemeMode.DARK
+        page.bgcolor = config.FONDO
+        page.padding = 0
+        page.theme = ft.Theme(color_scheme_seed=config.ACENTO)
+        page.dark_theme = ft.Theme(color_scheme_seed=config.ACENTO)
         # Tamaño de la ventana (solo aplica en escritorio)
-        self.page.window.width = config.ANCHO_VENTANA
-        self.page.window.height = config.ALTO_VENTANA
-        self.page.window.min_width = config.ANCHO_MINIMO
-        self.page.window.min_height = config.ALTO_MINIMO
+        page.window.width = config.ANCHO_VENTANA
+        page.window.height = config.ALTO_VENTANA
+        page.window.min_width = config.ANCHO_MINIMO
+        page.window.min_height = config.ALTO_MINIMO
 
     # ---------- Actualización periódica ----------
     async def _ciclo_actualizacion(self):
@@ -171,21 +176,42 @@ class AplicacionMonitor:
 
     # ---------- Acciones de la barra superior (eventos on_click) ----------
     def _mostrar_origen_datos(self, e):
+        if self.simulador.ORIGEN == config.ORIGEN_ESP32:
+            titulo, icono, color, texto = "Datos de la ESP32 (Wokwi)", ft.Icons.SENSORS, config.ACENTO, \
+                self._texto_conexion_esp32()
+        else:
+            titulo, icono, color = "Datos simulados", ft.Icons.SCIENCE, config.MORADO
+            texto = ("Todo el rebaño es simulado: no se necesita internet ni Wokwi.\n\n"
+                     "SimuladorSistema aplica la misma lógica del firmware (línea base, razón, "
+                     "estabilidad de la balanza) y produce los mismos mensajes JSON en los "
+                     "mismos tópicos MQTT.\n\n"
+                     "Para usar la ESP32 de Wokwi, cierre la aplicación y elija «ESP32 (Wokwi)» "
+                     "al abrirla.")
         self.page.show_dialog(ft.AlertDialog(
-            icon=ft.Icon(ft.Icons.SCIENCE, color=config.MORADO, size=36),
-            title=ft.Text("Datos simulados"),
-            content=ft.Text(
-                "En este parcial la interfaz no está conectada a la ESP32.\n\n"
-                "Los datos los genera SimuladorSistema, que aplica la misma lógica del "
-                "firmware (línea base, razón, estabilidad de la balanza) y produce los "
-                "mismos mensajes JSON en los mismos tópicos MQTT.\n\n"
-                "En la integración final se reemplaza el simulador por un cliente MQTT "
-                "real, sin cambiar las pantallas."
-            ),
+            icon=ft.Icon(icono, color=color, size=36),
+            title=ft.Text(titulo),
+            content=ft.Container(width=480, content=ft.Text(texto, selectable=True)),
             actions=[ft.Button(content="Entendido", on_click=lambda ev: self.page.pop_dialog())],
         ))
 
+    def _texto_conexion_esp32(self):
+        d = self.simulador.estado()
+        broker = d["broker"]
+        return (
+            f"Broker MQTT: {broker['servidor']}:{broker['puerto']} — "
+            f"{'conectado' if broker['conectado'] else 'sin conexión (reintentando)'}\n"
+            f"ESP32: {'conectada' if d['conectado'] else 'desconectada'}\n"
+            f"ID de esta interfaz: {broker['cliente_id']}\n\n"
+            "La vaca 01 y la balanza vienen de la ESP32 de Wokwi; las demás vacas son simuladas.\n\n"
+            "Si la ESP32 aparece desconectada: abra el proyecto en Wokwi, presione el botón verde «Start» "
+            "y espere a que el monitor serial diga «MQTT: conectado» (unos 10 a 20 s)."
+        )
+
     def _alternar_conexion(self, e):
+        if self.simulador.ORIGEN == config.ORIGEN_ESP32:
+            # Con la ESP32 real la conexión no se simula: se muestran sus detalles
+            self._mostrar_origen_datos(e)
+            return
         conectado = not self.simulador.conectado
         self.simulador.cambiar_conexion(conectado)
         self.notificar("Conexión restablecida" if conectado else

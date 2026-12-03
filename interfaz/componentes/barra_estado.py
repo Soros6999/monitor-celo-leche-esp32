@@ -3,10 +3,11 @@
 #
 #   - Selector de la vaca activa (componente SelectorVaca).
 #   - Chips que se pueden pulsar (tienen borde e ícono de mano):
-#       "Datos simulados" -> explica de dónde vienen los datos.
-#       "ESP32 conectada" -> simula una caída de la conexión (caso real en campo).
+#       "Datos simulados" / "ESP32 · Wokwi" -> explica de dónde vienen los datos.
+#       "ESP32 conectada" -> en Simulación, simula una caída de la conexión;
+#                            con la ESP32 real, muestra los detalles del broker.
 #   - Chips solo informativos (sin borde): modo de la simulación y reloj.
-#   - Tiempo simulado y hora actual.
+#   - Tiempo transcurrido y hora actual.
 
 from datetime import datetime
 
@@ -45,12 +46,21 @@ class BarraEstado:
 
     def actualizar(self, d):
         self.selector_vaca.actualizar(d)
-        if d["conectado"]:
+        esp32 = d["origen"] == config.ORIGEN_ESP32
+        if esp32 and not d["broker"]["conectado"]:
+            self.chip_conexion.actualizar("Sin conexión al broker", config.ROJO)
+        elif d["conectado"]:
             self.chip_conexion.actualizar("ESP32 conectada", config.VERDE)
         else:
             self.chip_conexion.actualizar("ESP32 desconectada", config.ROJO)
 
-        if d["modo"] == config.MODO_ESCENARIO:
+        if esp32:
+            self.chip_origen.icono.icon = ft.Icons.SENSORS
+            self.chip_origen.actualizar("ESP32 · Wokwi", config.ACENTO)
+            self.chip_conexion.control.tooltip = "Clic: ver los detalles de la conexión"
+            self.chip_modo.icono.icon = ft.Icons.MERGE_TYPE
+            self.chip_modo.actualizar("Híbrido: vaca 01 real", config.ACENTO)
+        elif d["modo"] == config.MODO_ESCENARIO:
             self.chip_modo.icono.icon = ft.Icons.SMART_DISPLAY
             self.chip_modo.actualizar("Simulación: escenario", config.ACENTO)
         else:
@@ -62,5 +72,6 @@ class BarraEstado:
         self.chip_reloj.actualizar(f"Reloj acelerado ×{d['velocidad']}", config.AMARILLO)
 
         segundos = int(d["tiempo"])
-        self.texto_marcha.value = f"Tiempo simulado {segundos // 60:02d}:{segundos % 60:02d}"
+        rotulo = "En marcha" if esp32 else "Tiempo simulado"
+        self.texto_marcha.value = f"{rotulo} {segundos // 60:02d}:{segundos % 60:02d}"
         self.texto_hora.value = datetime.now().strftime("%H:%M:%S")

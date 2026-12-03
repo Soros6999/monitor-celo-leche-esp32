@@ -175,6 +175,7 @@ MQTT_BROKER = os.environ.get("MONITOR_BROKER", "broker.hivemq.com")
 MQTT_PUERTO = 1883
 MQTT_KEEPALIVE_S = 60
 MQTT_CLIENTE_ID = "interfaz_utp"  # Se le agrega un sufijo aleatorio (debe ser único)
+URL_WOKWI = "https://wokwi.com/projects/479736763890592769"
 VACA_ESP32 = "01"                 # La vaca cuyo collar es la ESP32 de Wokwi
 # Lo que la interfaz escucha: solo lo que PUBLICA la ESP32. Así no recibe de
 # vuelta sus propios comandos ni lo que publican las vacas simuladas.
