@@ -102,6 +102,8 @@ class MonitorActividad:
             promedio = self.suma_calibracion / self.ventanas_calibradas
             self.linea_base = max(promedio, self.linea_base_minima)
             self.calibrando = False
+            # Esta ventana ya se publica: sin esto la razón salía en 0.0
+            self.razon = self.actividad / self.linea_base
 
     def _evaluar(self):
         """Compara la actividad con la línea base y decide el estado."""
