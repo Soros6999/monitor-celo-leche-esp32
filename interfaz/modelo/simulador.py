@@ -330,7 +330,7 @@ class SimuladorSistema:
 
         Devuelve (ok, texto) para que la interfaz informe el resultado.
         """
-        if not self.conectado:
+        if not self._hay_conexion(topico):
             return False, "Sin conexión con la ESP32: el comando no se pudo enviar"
 
         vaca = self._vaca_del_topico(topico, "config/umbral")
@@ -363,6 +363,11 @@ class SimuladorSistema:
 
         self.registrar_evento(config.EVENTO_COMANDO, texto)
         return True, texto
+
+    def _hay_conexion(self, topico):
+        """¿Se puede ejecutar este comando? Aquí todo depende de la ESP32
+        simulada; en SistemaMQTT las vacas simuladas no dependen de ella."""
+        return self.conectado
 
     def _vaca_del_topico(self, topico, sufijo):
         """¿El tópico es el de alguna vaca? Ej.: .../celo/vaca02/config/umbral -> vaca 02."""

@@ -34,6 +34,7 @@ COLOR_ORIGEN = {
     "pulsador": config.ACENTO,
     "escenario": config.MORADO,
     "ejemplo": config.TEXTO_SEC,
+    "esp32": config.AZUL,
 }
 
 

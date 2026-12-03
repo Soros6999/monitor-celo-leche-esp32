@@ -217,6 +217,7 @@ NOMBRE_ORIGEN = {
     "pulsador": "Pulsador",
     "escenario": "Escenario",
     "ejemplo": "Ejemplo",
+    "esp32": "ESP32 (Wokwi)",
 }
 DIAS_EN_GRAFICA = 7               # Barras de la gráfica de litros por día
 FILAS_HISTORIAL = 100             # Filas que se dibujan como máximo en la tabla
