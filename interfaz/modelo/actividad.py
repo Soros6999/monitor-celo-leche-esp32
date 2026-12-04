@@ -124,7 +124,7 @@ class MonitorActividad:
             self.motivo = (f"Razón {self.razon:.2f}: se mantiene por histéresis "
                            f"(baja solo con menos de {self._umbral_salida():.2f})")
         else:
-            self.motivo = f"Razón {self.razon:.2f} → {config.NOMBRE_ESTADO[self.estado]}"
+            self.motivo = f"Razón {self.razon:.2f}: {config.NOMBRE_ESTADO[self.estado]}"
 
         if self.estado == config.ESTADO_NORMAL:
             # Solo con actividad normal se ajusta la línea base

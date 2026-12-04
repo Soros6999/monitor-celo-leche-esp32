@@ -479,7 +479,7 @@ class VistaControl(VistaBase):
 
         estado = "estable" if d["estable"] else "en movimiento"
         kg = d["kg"] if abs(d["kg"]) >= 0.005 else 0.0     # Evita mostrar "-0.00"
-        self.texto_lectura.value = f"Lectura: {kg:.2f} kg  →  {d['litros']:.2f} L"
+        self.texto_lectura.value = f"Lectura: {kg:.2f} kg = {d['litros']:.2f} L"
         objetivo = "" if esp32 else f" · objetivo {d['carga_objetivo']:.1f} kg"
         self.texto_estabilidad.value = f"Peso {estado}{objetivo}"
 

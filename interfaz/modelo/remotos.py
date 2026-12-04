@@ -100,7 +100,7 @@ class VacaRemota(Vaca):
         m.ventanas_calibradas = m.ventanas_calibracion
         m.tiempo_ventana = 0.0
         m.muestras = 0
-        m.motivo = f"Razón {m.razon:.2f} → {config.NOMBRE_ESTADO[estado]} (calculado en la ESP32)"
+        m.motivo = f"Razón {m.razon:.2f}: {config.NOMBRE_ESTADO[estado]} (calculado en la ESP32)"
         m.ventanas.append({"actividad": m.actividad, "linea_base": m.linea_base,
                            "razon": m.razon, "estado": m.estado})
         del m.ventanas[:-config.VENTANAS_EN_GRAFICA]

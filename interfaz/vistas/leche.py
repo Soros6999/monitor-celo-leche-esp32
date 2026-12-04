@@ -128,7 +128,7 @@ class VistaLeche(VistaBase):
         signo, resultado, color = ("<", "estable", config.VERDE) if diferencia < tolerancia \
             else ("≥", "no estable", config.AMARILLO)
         self.texto_regla.value = (f"Máx − mín de las últimas {len(ultimas)} lecturas = {diferencia * 1000:.0f} g "
-                                  f"{signo} {tolerancia * 1000:.0f} g  →  {resultado}")
+                                  f"{signo} {tolerancia * 1000:.0f} g: {resultado}")
         self.texto_regla.color = color
         self.texto_ultimas.value = "  ".join(f"{v:.3f}" for v in ultimas) + "  kg"
 
