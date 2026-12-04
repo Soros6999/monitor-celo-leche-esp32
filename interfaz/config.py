@@ -9,7 +9,7 @@ import os
 # VENTANA
 # ---------------------------------------------------------------
 TITULO_APP = "Vaquita"                          # Nombre del producto
-SUBTITULO_APP = "Monitoreo de celo y ordeño"     # Lema: dice qué hace
+SUBTITULO_APP = "Detección de celo y control de ordeño"   # Lema: dice qué hace
 ANCHO_VENTANA = 1280
 ALTO_VENTANA = 800
 ANCHO_MINIMO = 380        # Permite verla en formato celular
