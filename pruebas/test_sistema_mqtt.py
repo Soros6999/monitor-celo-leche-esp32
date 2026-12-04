@@ -153,3 +153,14 @@ def test_la_vaca_de_la_esp32_no_se_puede_quitar(sistema):
 def test_el_registro_de_ordeno_desde_la_interfaz_se_pide_a_la_esp32(sistema):
     ok, _ = sistema.registrar_ordeno()
     assert ok and sistema.cliente.publicados[-1] == (config.TOPICO_CMD_REGISTRAR, "1")
+
+
+def test_leche_muestra_la_estabilidad_que_decide_la_esp32(sistema):
+    """Los pesos llegan cada 2 s: la interfaz no debe recalcular la regla con ellos."""
+    from vistas.leche import VistaLeche
+    for kg in (0.0, 0.0, 0.0, 0.0, 8.0):              # Se acaba de verter la leche
+        sistema.cliente.llega(config.TOPICO_PESO, {"kg": kg, "litros": kg / 1.03, "estable": True})
+    sistema.avanzar(0.5)
+    vista = VistaLeche()
+    vista.actualizar(sistema.estado())
+    assert vista.texto_regla.value.endswith("Ahora: estable")

@@ -119,6 +119,9 @@ class VistaLeche(VistaBase):
 
     def _actualizar_estabilidad(self, d):
         self.grafica_lecturas.actualizar([d["lecturas_kg"]])
+        if d["origen"] == config.ORIGEN_ESP32:
+            self._estabilidad_esp32(d)
+            return
         ultimas = d["ultimas_lecturas"]
         if len(ultimas) < config.MUESTRAS_ESTABILIDAD:
             self.texto_regla.value = "Reuniendo lecturas…"
@@ -131,6 +134,24 @@ class VistaLeche(VistaBase):
                                   f"{signo} {tolerancia * 1000:.0f} g: {resultado}")
         self.texto_regla.color = color
         self.texto_ultimas.value = "  ".join(f"{v:.3f}" for v in ultimas) + "  kg"
+
+    def _estabilidad_esp32(self, d):
+        """Con la ESP32 la regla la aplica ELLA sobre sus lecturas del HX711.
+
+        La interfaz solo recibe un peso cada pocos segundos: si calculara la
+        regla con esos pesos, mezclaría lecturas viejas y diría «no estable»
+        mientras la ESP32 dice «estable». Por eso aquí solo se informa lo que
+        decidió la ESP32.
+        """
+        self.grafica_lecturas.cambiar_nombre(0, "Peso que publica la ESP32")
+        resultado, color = ("estable", config.VERDE) if d["estable"] else ("no estable", config.AMARILLO)
+        self.texto_regla.value = (f"La ESP32 compara sus últimas {config.MUESTRAS_ESTABILIDAD} lecturas: "
+                                  f"si varían menos de {d['tolerancia_kg'] * 1000:.0f} g, el peso es estable. "
+                                  f"Ahora: {resultado}")
+        self.texto_regla.color = color
+        recibidos = d["ultimas_lecturas"]
+        self.texto_ultimas.value = ("Últimos pesos recibidos: " + "  ".join(f"{v:.2f}" for v in recibidos) + "  kg"
+                                    if recibidos else "Esperando el peso de la ESP32…")
 
     def _actualizar_resumen(self, d):
         registros = d["registros"]

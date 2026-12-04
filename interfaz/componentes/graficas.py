@@ -52,18 +52,26 @@ class GraficaLineas:
             border=ft.Border.all(1, config.BORDE),
             animation=ft.Animation(0, ft.AnimationCurve.LINEAR),
         )
+        # Los textos de la leyenda se guardan en una lista para poder cambiarlos
+        # después (cambiar_nombre) sin buscarlos dentro de los controles
+        self.textos_leyenda = [ft.Text(nombre, size=12, color=config.TEXTO_SEC) for nombre, _, _ in series]
         self.leyenda = ft.Row(
             spacing=16, wrap=True,
-            controls=[self._item_leyenda(nombre, color, punteada) for nombre, color, punteada in series],
+            controls=[self._item_leyenda(texto, color, punteada)
+                      for texto, (_, color, punteada) in zip(self.textos_leyenda, series)],
         )
         self.control = ft.Column(spacing=10, controls=[self.grafica, self.leyenda])
 
     @staticmethod
-    def _item_leyenda(nombre, color, punteada):
+    def _item_leyenda(texto, color, punteada):
         return ft.Row(tight=True, spacing=6, controls=[
             ft.Container(width=18, height=3 if not punteada else 2, bgcolor=color, border_radius=2),
-            ft.Text(nombre, size=12, color=config.TEXTO_SEC),
+            texto,
         ])
+
+    def cambiar_nombre(self, indice, nombre):
+        """Cambia el nombre de una serie en la leyenda (por ejemplo, según de dónde vienen los datos)."""
+        self.textos_leyenda[indice].value = nombre
 
     def actualizar(self, listas):
         """listas: una lista de valores por cada serie, en el mismo orden.
