@@ -39,32 +39,35 @@ class VistaControl(VistaBase):
     # Construcción
     # =============================================================
     def construir(self):
-        self.encabezado_simulacion = self._encabezado_seccion(
-            "Simulación", "Reemplaza a los sensores mientras no hay ESP32 conectada",
-            ft.Icons.SCIENCE, config.MORADO)
+        # El título y el subtítulo de la simulación cambian según el modo
+        encabezado_simulacion, self.titulo_simulacion, self.subtitulo_simulacion = self._encabezado_seccion(
+            "Modo demostración", "", ft.Icons.SCIENCE, config.MORADO)
+        encabezado_comandos, _, _ = self._encabezado_seccion(
+            "Comandos a la ESP32", "Se envían por MQTT; los mismos que recibe el firmware",
+            ft.Icons.SETTINGS_REMOTE, config.ACENTO)
         return [
-            self.encabezado_simulacion,
+            encabezado_simulacion,
             ft.ResponsiveRow(spacing=16, run_spacing=16, controls=[
                 self._tarjeta_vaca(), self._tarjeta_balanza(),
             ]),
-            self._encabezado_seccion("Comandos a la ESP32", "Se envían por MQTT; los mismos que recibe el firmware",
-                                     ft.Icons.SETTINGS_REMOTE, config.ACENTO),
+            encabezado_comandos,
             ft.ResponsiveRow(spacing=16, run_spacing=16, controls=[
                 self._comando_umbral(), self._comando_calibrar(), self._comando_intervalo(),
                 self._comando_tara(), self._comando_buzzer(),
             ]),
         ]
 
-    def _encabezado_seccion(self, titulo, subtitulo, icono, color):
+    @staticmethod
+    def _encabezado_seccion(titulo, subtitulo, icono, color):
+        """Devuelve (fila, texto del título, texto del subtítulo): los textos se
+        entregan aparte para poder cambiarlos sin buscarlos dentro de la fila."""
+        texto_titulo = ft.Text(titulo, size=18, weight=ft.FontWeight.BOLD, color=config.TEXTO)
+        texto_subtitulo = ft.Text(subtitulo, size=12, color=config.TEXTO_SEC)
         fila = ft.Row(spacing=10, controls=[
             ft.Icon(icono, color=color, size=22),
-            ft.Column(spacing=0, expand=True, controls=[
-                ft.Text(titulo, size=18, weight=ft.FontWeight.BOLD, color=config.TEXTO),
-                ft.Text(subtitulo, size=12, color=config.TEXTO_SEC),
-            ]),
+            ft.Column(spacing=0, expand=True, controls=[texto_titulo, texto_subtitulo]),
         ])
-        fila.texto_subtitulo = fila.controls[1].controls[1]   # Para cambiarlo según el modo
-        return fila
+        return fila, texto_titulo, texto_subtitulo
 
     def _aviso_wokwi(self, pasos):
         """Recuadro con los pasos para manejar en Wokwi un sensor de la ESP32."""
@@ -426,9 +429,14 @@ class VistaControl(VistaBase):
         esp32:  la aplicación está en modo ESP32 (híbrido).
         remota: la vaca seleccionada ES la ESP32 (sus sensores están en Wokwi).
         """
-        self.encabezado_simulacion.texto_subtitulo.value = (
-            "Vacas simuladas. La vaca 01 y la balanza se manejan en Wokwi" if esp32
-            else "Reemplaza a los sensores mientras no hay ESP32 conectada")
+        if esp32:
+            self.titulo_simulacion.value = "Collares simulados (demostración)"
+            self.subtitulo_simulacion.value = ("Para las vacas sin ESP32. La vaca 01 y la balanza "
+                                               "se manejan en Wokwi")
+        else:
+            self.titulo_simulacion.value = "Modo demostración"
+            self.subtitulo_simulacion.value = ("Reemplaza a los sensores: usted decide cómo se mueve "
+                                               "la vaca y cuánta leche cae al balde")
         self.aviso_vaca_wokwi.visible = remota
         self.selector_modo.visible = not esp32          # El escenario es solo de Simulación
         self.panel_realismo.visible = not remota
@@ -446,7 +454,11 @@ class VistaControl(VistaBase):
         self.texto_titulo_vaca.value = f"{vaca['etiqueta']} · {collar}"
         pulsador = "pulsador de la ESP32" if esp32 else "pulsador"
         self.boton_ordeno.content = f"Presionar el {pulsador}: ordeño de {vaca['nombre']}"
-        self.texto_topico_umbral.value = self._texto_topico(config.topico_vaca(vaca["id"], "config/umbral"))
+        if esp32 and not vaca["remota"]:
+            # El umbral de un collar simulado no viaja a la ESP32: se aplica en la app
+            self.texto_topico_umbral.value = "Collar simulado: el umbral se aplica dentro de la aplicación"
+        else:
+            self.texto_topico_umbral.value = self._texto_topico(config.topico_vaca(vaca["id"], "config/umbral"))
         if vaca["id"] != self.id_vaca:
             # Cambió la vaca: el campo muestra el umbral de ESA vaca
             self.id_vaca = vaca["id"]

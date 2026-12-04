@@ -142,7 +142,12 @@ class VistaVaca(VistaBase):
         self.botones_vaca.actualizar(d)
         vaca = d["vaca"]
         self.texto_titulo.value = vaca["nombre"]
-        collar = "la ESP32 de Wokwi (datos reales por MQTT)" if vaca["remota"] else "su collar"
+        if vaca["remota"]:
+            collar = "la ESP32 de Wokwi (datos reales por MQTT)"
+        elif d["origen"] == config.ORIGEN_ESP32:
+            collar = "un collar simulado (demostración)"
+        else:
+            collar = "su collar"
         self.texto_subtitulo.value = (f"Vaca #{vaca['id']} · actividad medida por {collar} "
                                       "y detección de posible celo")
         self._actualizar_estado(d)

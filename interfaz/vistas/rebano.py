@@ -150,8 +150,10 @@ class VistaRebano(VistaBase):
             self.fila_vacas.controls = [t.control for t in self.tarjetas.values()]
 
         seleccionada = d["vaca"]["id"]
+        modo_esp32 = d["origen"] == config.ORIGEN_ESP32
         for v in vacas:
-            self.tarjetas[v["id"]].actualizar(v, v["id"] == seleccionada, puede_quitar=len(vacas) > 1)
+            self.tarjetas[v["id"]].actualizar(v, v["id"] == seleccionada, puede_quitar=len(vacas) > 1,
+                                              modo_esp32=modo_esp32)
 
         self.texto_cupo.value = f"{len(vacas)} de {d['max_vacas']} vacas registradas"
         self.barra_cupo.value = len(vacas) / d["max_vacas"]

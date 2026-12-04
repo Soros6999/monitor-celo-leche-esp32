@@ -225,3 +225,16 @@ def test_el_modo_esp32_arranca_sin_datos_de_ejemplo(sistema):
     assert sistema.registros == [] and sistema.celos.episodios == []
     demostracion = SimuladorSistema()
     assert demostracion.registros and demostracion.celos.episodios
+
+
+def test_control_aclara_que_el_umbral_de_un_collar_simulado_no_va_a_la_esp32(sistema):
+    from vistas.control import VistaControl
+    vista = VistaControl(sistema, al_cambiar=lambda: None, notificar=lambda *a: None)
+    sistema.registrar_vaca("Lola")
+    sistema.seleccionar_vaca("02")
+    vista.actualizar(sistema.estado())
+    assert vista.texto_topico_umbral.value.startswith("Collar simulado")
+    assert vista.titulo_simulacion.value == "Collares simulados (demostración)"
+    sistema.seleccionar_vaca("01")
+    vista.actualizar(sistema.estado())
+    assert "celo/vaca01/config/umbral" in vista.texto_topico_umbral.value
