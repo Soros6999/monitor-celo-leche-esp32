@@ -380,7 +380,8 @@ class VistaControl(VistaBase):
     def _validar_umbral(self, e=None):
         """Revisa el campo en cada tecla: muestra el error y habilita el botón."""
         valor, error = validar_decimal(self.campo_umbral.value, config.UMBRAL_ACTIVIDAD_ALTA,
-                                       config.UMBRAL_CELO_MAXIMO, "El umbral", incluir_minimo=False)
+                                       config.UMBRAL_CELO_MAXIMO, "El umbral", incluir_minimo=False,
+                                       decimales=2)      # Se envía con 2 decimales
         self.campo_umbral.error = error
         self.boton_umbral.disabled = error is not None
         return valor

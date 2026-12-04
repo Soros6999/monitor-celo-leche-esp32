@@ -118,3 +118,10 @@ def test_medidor_con_umbral_alto_no_queda_con_zonas_negativas():
     medidor = MedidorRazon()
     medidor.actualizar(2.0, config.UMBRAL_ACTIVIDAD_ALTA, config.UMBRAL_CELO_MAXIMO)
     assert medidor.zona_roja.expand > 0 and medidor.relleno_der.expand > 0
+
+
+def test_validar_decimal_revisa_el_valor_ya_redondeado():
+    """1.504 se enviaría como 1.50, que no es mayor que 1.5."""
+    assert validar_decimal("1.504", 1.5, 5, incluir_minimo=False)[1] is None
+    assert validar_decimal("1.504", 1.5, 5, incluir_minimo=False, decimales=2)[1]
+    assert validar_decimal("1.506", 1.5, 5, incluir_minimo=False, decimales=2) == (1.51, None)
