@@ -241,7 +241,7 @@ class AplicacionMonitor:
     def notificar(self, texto, ok=True):
         """Mensaje breve en la parte inferior (SnackBar)."""
         self.page.show_dialog(ft.SnackBar(
-            content=ft.Text(texto, color="#FFFFFF"),
+            content=ft.Text(texto, color=config.BLANCO),
             bgcolor=config.VERDE if ok else config.ROJO,
             duration=3000,
         ))

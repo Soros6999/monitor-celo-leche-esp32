@@ -58,6 +58,7 @@ DENSIDAD_LECHE = 1.03               # kg por litro
 FACTOR_CALIBRACION = 420.0          # Lecturas crudas por kg (se ajusta al calibrar)
 MUESTRAS_ESTABILIDAD = 5            # Lecturas que se comparan
 TOLERANCIA_ESTABLE_KG = 0.02        # Estable si varían menos de 20 g
+LITROS_MINIMOS_ORDENO = 0.05        # Con menos, el balde se considera vacío
 
 # ---------------------------------------------------------------
 # BOTÓN
@@ -80,6 +81,7 @@ MQTT_PING_MS = 30000                # Ping para mantener viva la conexión
 MQTT_REINTENTO_MS = 15000           # Si se cae la conexión, reintentar cada 15 s
 WIFI_TIMEOUT_MS = 10000             # Tiempo máximo esperando el WiFi
 INTERVALO_PUBLICACION_MS = 2000     # Cada cuánto se envía el peso (cambiable por MQTT)
+INTERVALO_MINIMO_MS = 500           # Mínimo aceptado por MQTT: más seguido saturaría el broker
 INTERVALO_MOVIMIENTO_MS = 1000      # Cada cuánto se envían las muestras del acelerómetro
 
 # Prefijo único para no mezclarse con otros usuarios del broker público

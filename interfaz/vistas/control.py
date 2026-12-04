@@ -277,7 +277,7 @@ class VistaControl(VistaBase):
             value="",
             hint_text="Ej.: 10",
             suffix="kg",
-            helper=f"Entre 0.1 y {config.PESO_CALIBRACION_MAXIMO:g} kg",
+            helper=f"Entre {config.PESO_CALIBRACION_MINIMO:g} y {config.PESO_CALIBRACION_MAXIMO:g} kg",
             keyboard_type=ft.KeyboardType.NUMBER,
             on_change=self._validar_peso,
             on_submit=self._enviar_calibracion,
@@ -394,7 +394,8 @@ class VistaControl(VistaBase):
         self._enviar(config.topico_vaca(self.id_vaca, "config/umbral"), f"{valor:.2f}")
 
     def _validar_peso(self, e=None):
-        valor, error = validar_decimal(self.campo_peso.value, 0.1, config.PESO_CALIBRACION_MAXIMO, "El peso")
+        valor, error = validar_decimal(self.campo_peso.value, config.PESO_CALIBRACION_MINIMO,
+                                       config.PESO_CALIBRACION_MAXIMO, "El peso")
         self.campo_peso.error = error
         self.boton_calibrar.disabled = error is not None
         return valor

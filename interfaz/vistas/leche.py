@@ -107,7 +107,7 @@ class VistaLeche(VistaBase):
         self.balde.actualizar(kg)
         self.texto_litros.value = f"{d['litros']:.2f} L"
         self.texto_kg.value = f"{kg:.2f} kg ÷ {config.DENSIDAD_LECHE} kg/L"
-        if d["estable"] and d["litros"] > 0.05:
+        if d["estable"] and d["litros"] > config.LITROS_MINIMOS_ORDENO:
             self.chip_estable.actualizar("Peso estable: listo para registrar", config.VERDE)
             self.texto_accion.value = "Presione el pulsador de la balanza para guardar el ordeño."
         elif d["estable"]:

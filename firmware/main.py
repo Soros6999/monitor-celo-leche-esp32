@@ -63,7 +63,7 @@ def registrar_ordeno():
     La usan el pulsador y el comando cmd/registrar: una sola función para
     que las dos formas de registrar sigan exactamente la misma regla.
     """
-    if not balanza.es_estable() or balanza.litros() <= 0.05:
+    if not balanza.es_estable() or balanza.litros() <= config.LITROS_MINIMOS_ORDENO:
         return False, "No se registró: el peso no está estable o el balde está vacío"
     litros = balanza.litros()
     registros.append(litros)
@@ -93,8 +93,8 @@ def ejecutar_comando(topico, mensaje):
 
     if topico == config.TOPICO_CFG_MUESTREO:
         valor = int(mensaje)
-        if valor < 500:                     # Mínimo 0.5 s para no saturar el broker
-            return False, "Intervalo rechazado: el mínimo es 500 ms"
+        if valor < config.INTERVALO_MINIMO_MS:
+            return False, "Intervalo rechazado: el mínimo es {} ms".format(config.INTERVALO_MINIMO_MS)
         intervalo_publicacion = valor
         return True, "Intervalo de publicación: {} ms".format(valor)
 

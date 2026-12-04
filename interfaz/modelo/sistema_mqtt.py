@@ -217,9 +217,12 @@ class SistemaMQTT(SimuladorSistema):
             return validar_decimal(mensaje, config.UMBRAL_ACTIVIDAD_ALTA, config.UMBRAL_CELO_MAXIMO,
                                    "El umbral", incluir_minimo=False)[1]
         if topico == config.TOPICO_CFG_MUESTREO:
-            return None if mensaje.isdigit() and int(mensaje) >= 500 else "El intervalo mínimo es 500 ms"
+            if mensaje.isdigit() and int(mensaje) >= config.INTERVALO_MINIMO_MS:
+                return None
+            return f"El intervalo mínimo es {config.INTERVALO_MINIMO_MS} ms"
         if topico == config.TOPICO_CMD_CALIBRAR:
-            return validar_decimal(mensaje, 0.1, config.PESO_CALIBRACION_MAXIMO, "El peso")[1]
+            return validar_decimal(mensaje, config.PESO_CALIBRACION_MINIMO, config.PESO_CALIBRACION_MAXIMO,
+                                   "El peso")[1]
         if topico == config.TOPICO_CMD_BUZZER and mensaje not in ("silenciar", "activar"):
             return "El buzzer solo acepta silenciar o activar"
         return None

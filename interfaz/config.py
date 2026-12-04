@@ -33,6 +33,7 @@ AMARILLO = "#F2B33D"      # ACTIVIDAD ALTA
 ROJO = "#EF5350"          # CELO PROBABLE / alarma
 AZUL = "#4FA3F7"          # Leche
 MORADO = "#A98BF0"        # MQTT / comunicación
+BLANCO = "#FFFFFF"        # Texto sobre fondos de color (alarma, avisos)
 
 # ---------------------------------------------------------------
 # ESTADOS DE LA VACA (mismos textos que publica el firmware)
@@ -138,12 +139,15 @@ FACTOR_CALIBRACION = 420.0        # Lecturas crudas por kg (celda de 50 kg de Wo
 MUESTRAS_ESTABILIDAD = 5
 TOLERANCIA_ESTABLE_KG = 0.02
 CAPACIDAD_BALDE_KG = 20.0         # Para dibujar el nivel del balde
+PESO_CALIBRACION_MINIMO = 0.1     # kg: con menos, la lectura es casi solo ruido
 PESO_CALIBRACION_MAXIMO = 50.0    # kg: capacidad de la celda
+LITROS_MINIMOS_ORDENO = 0.05      # Con menos, el balde se considera vacío
 
 # ---------------------------------------------------------------
 # PUBLICACIÓN
 # ---------------------------------------------------------------
 INTERVALO_PUBLICACION_MS = 2000
+INTERVALO_MINIMO_MS = 500         # Más seguido saturaría el broker
 INTERVALOS_PUBLICACION_MS = [1000, 2000, 5000, 10000]
 
 # ---------------------------------------------------------------

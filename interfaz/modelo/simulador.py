@@ -357,8 +357,8 @@ class SimuladorSistema:
             texto = f"{vaca.etiqueta}: umbral de celo cambiado a {valor:.2f}"
         elif topico == config.TOPICO_CFG_MUESTREO:
             valor = int(mensaje)
-            if valor < 500:
-                return False, "El intervalo mínimo es 500 ms"
+            if valor < config.INTERVALO_MINIMO_MS:
+                return False, f"El intervalo mínimo es {config.INTERVALO_MINIMO_MS} ms"
             self.intervalo_publicacion_ms = valor
             texto = f"Intervalo de publicación: {valor / 1000:g} s"
         elif topico == config.TOPICO_CMD_TARA:
@@ -396,7 +396,7 @@ class SimuladorSistema:
         """Equivale a presionar el pulsador de la balanza. El ordeño queda a
         nombre de la vaca seleccionada (o de la que se indique)."""
         vaca = vaca or self.vaca
-        if not self.balanza.es_estable() or self.balanza.litros() <= 0.05:
+        if not self.balanza.es_estable() or self.balanza.litros() <= config.LITROS_MINIMOS_ORDENO:
             return False, "No se registró: el peso no está estable o el balde está vacío"
         litros = self.balanza.litros()
         registro = {
