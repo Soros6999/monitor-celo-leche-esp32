@@ -5,7 +5,8 @@
 #      Comportamiento de la vaca, escenario de demostración, reloj y balde.
 #      Si la vaca seleccionada es la ESP32 (modo ESP32), en vez de esos
 #      controles se explica cómo moverla en Wokwi: sus sensores están allá.
-#   2. COMANDOS A LA ESP32: los mismos 5 comandos MQTT del firmware.
+#   2. COMANDOS A LA ESP32: los comandos MQTT del firmware (el de registrar
+#      el ordeño es el botón de la balanza).
 #      Cada campo de texto se VALIDA antes de enviar.
 #
 # Eventos usados:
@@ -417,7 +418,7 @@ class VistaControl(VistaBase):
         self._enviar(config.TOPICO_CMD_BUZZER, "silenciar" if e.control.value else "activar")
 
     def _enviar(self, topico, mensaje):
-        """Envía el comando a la fuente de datos (hoy el simulador; luego MQTT)."""
+        """Envía el comando a la fuente de datos: el simulador o la ESP32 por MQTT."""
         ok, texto = self.simulador.ejecutar_comando(topico, mensaje)
         self.notificar(texto, ok)
         self.al_cambiar()

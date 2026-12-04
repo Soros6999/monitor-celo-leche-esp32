@@ -8,7 +8,7 @@
 # Se evitan los pines 34-39 (solo entrada) y los pines de arranque
 # (0, 2, 12, 15), que pueden impedir que la placa inicie.
 # ---------------------------------------------------------------
-PIN_I2C_SDA = 21        # MPU6050 (y OLED opcional) comparten el bus I2C
+PIN_I2C_SDA = 21        # Bus I2C del MPU6050
 PIN_I2C_SCL = 22
 
 PIN_HX711_DT = 4        # Datos de la balanza

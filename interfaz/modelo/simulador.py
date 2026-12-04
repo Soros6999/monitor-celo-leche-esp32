@@ -1,11 +1,12 @@
 # modelo/simulador.py
-# Simulador del sistema completo: reemplaza a la ESP32 mientras no hay integración.
+# Simulador del sistema completo: es el MODO DEMOSTRACIÓN (no necesita la ESP32)
+# y la clase base de SistemaMQTT (modo ESP32).
 #
 # Hace lo mismo que el firmware:
 #   - genera lecturas del acelerómetro y de la balanza,
 #   - las procesa con MonitorActividad y BalanzaSimulada (misma lógica),
 #   - "publica" los mismos mensajes JSON en los mismos tópicos MQTT,
-#   - y obedece los mismos 5 comandos.
+#   - y obedece los mismos comandos (el registro del ordeño es registrar_ordeno()).
 #
 # Maneja un REBAÑO: una lista de objetos Vaca (modelo/vaca.py), cada uno con
 # su collar, su línea base y sus tópicos. La balanza es una sola porque es la
@@ -17,8 +18,9 @@
 #   - ESCENARIO: una demostración de 4 fases que se ejecuta UNA sola vez
 #     sobre la vaca que esté seleccionada al iniciarlo.
 #
-# Las vistas solo usan estado() y ejecutar_comando(). En la integración
-# final este simulador se cambia por un cliente MQTT real sin tocar las pantallas.
+# Las vistas solo usan estado() y ejecutar_comando(). Por eso SistemaMQTT
+# (modelo/sistema_mqtt.py) hereda de esta clase y se conectó a la ESP32 real
+# sin tocar las pantallas.
 
 import json
 import random
@@ -339,7 +341,7 @@ class SimuladorSistema:
         }
 
     # =============================================================
-    # Comandos (los mismos 5 que recibe el firmware por MQTT)
+    # Comandos (los que recibe el firmware por MQTT, menos el de registrar)
     # =============================================================
     def ejecutar_comando(self, topico, mensaje):
         """Procesa un comando como lo haría procesar_comando() en la ESP32.

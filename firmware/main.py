@@ -1,4 +1,4 @@
-# main.py  —  ETAPA 4: sistema completo con comunicación MQTT.
+# main.py  —  Sistema completo: collar (MPU6050), balanza (HX711) y comunicación MQTT.
 #
 # Bucle principal NO bloqueante: cada tarea se ejecuta cuando le toca.
 #   Tarea 1: leer el MPU6050 cada 100 ms.

@@ -128,7 +128,7 @@ class MonitorActividad:
             self.linea_base = max(nueva, self.linea_base_minima)
 
     def cambiar_umbral_celo(self, valor):
-        """Permite cambiar el umbral (lo usará el comando MQTT más adelante)."""
+        """Cambia el umbral de celo (comando .../config/umbral). Debe ser mayor que el de actividad alta."""
         if valor > self.umbral_alta:
             self.umbral_celo = valor
             return True

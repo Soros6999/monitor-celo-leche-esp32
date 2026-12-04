@@ -151,8 +151,8 @@ INTERVALO_MINIMO_MS = 500         # Más seguido saturaría el broker
 INTERVALOS_PUBLICACION_MS = [1000, 2000, 5000, 10000]
 
 # ---------------------------------------------------------------
-# TÓPICOS MQTT (los mismos del firmware). Hoy los usa el simulador;
-# en la integración final los usará el cliente MQTT real.
+# TÓPICOS MQTT (los mismos del firmware; pruebas/test_configuracion.py lo
+# revisa). Los usan el modo demostración y el cliente MQTT real.
 # ---------------------------------------------------------------
 PREFIJO = "utp_prog2_rt"
 
