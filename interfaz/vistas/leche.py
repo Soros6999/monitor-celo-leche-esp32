@@ -177,7 +177,8 @@ class VistaLeche(VistaBase):
         self.lista_hoy.controls = [self._fila_ordeno(r) for r in reversed(hoy)]
 
     def _fila_ordeno(self, r):
-        origen = {"pulsador": "Pulsador", "escenario": "Escenario"}.get(r.get("origen"), "")
+        # Mismos nombres que el Historial (incluye «ESP32 (Wokwi)»)
+        origen = config.NOMBRE_ORIGEN.get(r.get("origen"), "")
         return ft.Container(
             padding=ft.Padding.symmetric(horizontal=12, vertical=10),
             border_radius=10,

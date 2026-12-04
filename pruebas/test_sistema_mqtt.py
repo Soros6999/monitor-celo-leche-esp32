@@ -189,3 +189,11 @@ def test_si_la_app_abre_con_la_vaca_ya_en_celo_tambien_avisa():
     s.cliente.llega(config.TOPICO_CONEXION, "conectado")
     evaluar(s, 0.06, 0.02, "CELO_PROBABLE")
     assert s.estado()["alerta_pendiente"]["id"] == "01"
+
+
+def test_el_ordeno_de_la_esp32_muestra_su_origen_en_leche(sistema):
+    from vistas.leche import VistaLeche
+    sistema.cliente.llega(config.TOPICO_REGISTRO, {"ordeno": 1, "litros": 7.77, "total": 7.77})
+    sistema.avanzar(0.5)
+    fila = VistaLeche()._fila_ordeno(sistema.registros[-1])
+    assert fila.content.controls[-1].value == config.NOMBRE_ORIGEN[config.ORIGEN_ESP32]
