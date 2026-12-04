@@ -81,9 +81,10 @@ def test_mensajes_rotos_no_detienen_la_interfaz(sistema):
     sistema.cliente.llega(config.TOPICO_ESTADO, "esto no es json")
     sistema.cliente.llega(config.TOPICO_ESTADO, {"estado": "BAILANDO"})
     sistema.cliente.llega(config.TOPICO_PESO, {"litros": 3})          # Falta "kg"
+    sistema.cliente.llega(config.TOPICO_MOVIMIENTO, "[1, 2]")          # JSON, pero no un objeto
     sistema.avanzar(0.5)
     ignorados = [e for e in sistema.eventos if "Mensaje ignorado" in e.mensaje]
-    assert len(ignorados) == 3
+    assert len(ignorados) == 4
     assert sistema.estado()["estado"] == config.ESTADO_NORMAL
 
 

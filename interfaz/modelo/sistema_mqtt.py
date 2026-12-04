@@ -110,9 +110,10 @@ class SistemaMQTT(SimuladorSistema):
             return
         try:
             manejador(json.loads(texto))
-        except (ValueError, KeyError, TypeError) as error:
+        except (ValueError, KeyError, TypeError, AttributeError) as error:
             # Un mensaje mal formado (o de otra persona en el broker público)
-            # no debe detener la interfaz: se informa y se sigue
+            # no debe detener la interfaz: se informa y se sigue.
+            # AttributeError: un JSON válido pero que no es un objeto, como [1, 2]
             corto = topico.replace(config.PREFIJO + "/", "")
             self.registrar_evento(config.EVENTO_SISTEMA, f"Mensaje ignorado en {corto}: {error}")
             return
