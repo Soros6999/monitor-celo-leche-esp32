@@ -109,3 +109,11 @@ def test_comando_sin_conexion_se_rechaza():
     s = SimuladorSistema()
     s.cambiar_conexion(False)
     assert not s.ejecutar_comando(config.TOPICO_CMD_TARA, "1")[0]
+
+
+# ---------- Componentes ----------
+def test_medidor_con_umbral_alto_no_queda_con_zonas_negativas():
+    from componentes.medidor import MedidorRazon
+    medidor = MedidorRazon()
+    medidor.actualizar(2.0, config.UMBRAL_ACTIVIDAD_ALTA, config.UMBRAL_CELO_MAXIMO)
+    assert medidor.zona_roja.expand > 0 and medidor.relleno_der.expand > 0
