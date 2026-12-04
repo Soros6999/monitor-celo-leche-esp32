@@ -204,7 +204,11 @@ class SimuladorSistema:
         if estado_anterior == config.ESTADO_CALIBRANDO:
             self.registrar_evento(config.EVENTO_SISTEMA,
                                   f"{vaca.etiqueta}: línea base calibrada en {m.linea_base:.4f} g")
-        elif m.estado != estado_anterior:
+            # Lo que sigue se compara con Normal. Una vaca simulada siempre
+            # termina la calibración en Normal; la de la ESP32 puede llegar ya
+            # en celo (la app se abrió en medio de un episodio) y debe avisar.
+            estado_anterior = config.ESTADO_NORMAL
+        if m.estado != estado_anterior:
             nombre = config.NOMBRE_ESTADO[m.estado]
             tipo = config.EVENTO_ALERTA if m.estado != config.ESTADO_NORMAL else config.EVENTO_SISTEMA
             self.registrar_evento(tipo, f"{vaca.etiqueta}: {nombre} (razón {m.razon:.2f})")

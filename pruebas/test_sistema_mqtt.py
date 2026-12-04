@@ -181,3 +181,11 @@ def test_responder_la_alerta_de_una_vaca_simulada_no_toca_el_buzzer_real(sistema
     sistema.registrar_vaca("Lola")
     sistema.posponer_alerta("02")
     assert (config.TOPICO_CMD_BUZZER, "silenciar") not in sistema.cliente.publicados
+
+
+def test_si_la_app_abre_con_la_vaca_ya_en_celo_tambien_avisa():
+    """La primera evaluación que llega ya es CELO_PROBABLE (la ESP32 llevaba rato encendida)."""
+    s = SistemaMQTT(ClienteFalso())
+    s.cliente.llega(config.TOPICO_CONEXION, "conectado")
+    evaluar(s, 0.06, 0.02, "CELO_PROBABLE")
+    assert s.estado()["alerta_pendiente"]["id"] == "01"
