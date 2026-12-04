@@ -234,5 +234,9 @@ FILAS_HISTORIAL = 100             # Filas que se dibujan como máximo en la tabl
 # Exportación a CSV. Se usa ";" y coma decimal porque así lo abre Excel en
 # español (Colombia); con "," y punto, Excel pondría todo en una columna.
 CARPETA_EXPORTES = "exportes"     # Dentro de la carpeta interfaz/
+# Guardado automático: cada ordeño se agrega a uno de estos archivos. La
+# demostración usa otro para no mezclar datos inventados con los reales.
+ARCHIVO_ORDENOS = "ordenos.csv"
+ARCHIVO_ORDENOS_DEMO = "ordenos_demostracion.csv"
 SEPARADOR_CSV = ";"
 DECIMAL_CSV = ","

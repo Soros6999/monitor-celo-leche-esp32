@@ -197,3 +197,23 @@ def test_el_ordeno_de_la_esp32_muestra_su_origen_en_leche(sistema):
     sistema.avanzar(0.5)
     fila = VistaLeche()._fila_ordeno(sistema.registros[-1])
     assert fila.content.controls[-1].value == config.NOMBRE_ORIGEN[config.ORIGEN_ESP32]
+
+
+def test_cada_ordeno_de_la_esp32_se_guarda_solo_en_el_csv(sistema, carpeta_exportes_temporal):
+    for litros in (7.77, 9.1):
+        sistema.cliente.llega(config.TOPICO_REGISTRO, {"ordeno": 1, "litros": litros, "total": litros})
+    sistema.avanzar(0.5)
+    archivo = carpeta_exportes_temporal / config.ARCHIVO_ORDENOS
+    lineas = archivo.read_text(encoding="utf-8-sig").splitlines()
+    assert len(lineas) == 3                                   # Encabezados + 2 ordeños
+    assert lineas[1].endswith("7,77;8,00;ESP32 (Wokwi)")
+
+
+def test_si_el_csv_no_se_puede_escribir_el_ordeno_no_se_pierde(sistema, monkeypatch):
+    def archivo_bloqueado(*args):
+        raise PermissionError("abierto en Excel")
+    monkeypatch.setattr("modelo.simulador.guardar_ordeno", archivo_bloqueado)
+    sistema.cliente.llega(config.TOPICO_REGISTRO, {"ordeno": 1, "litros": 7.77, "total": 7.77})
+    sistema.avanzar(0.5)
+    assert sistema.registros[-1]["litros"] == 7.77
+    assert any(not ok and "Excel" in texto for texto, ok in sistema.tomar_avisos())

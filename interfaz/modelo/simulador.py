@@ -25,6 +25,7 @@ import random
 from datetime import datetime, timedelta
 
 import config
+from exportacion import guardar_ordeno
 from modelo.balanza import BalanzaSimulada
 from modelo.episodios import RegistroCelos
 from modelo.vaca import Vaca
@@ -45,6 +46,8 @@ class SimuladorSistema:
     # De dónde vienen los datos. SistemaMQTT (la subclase que se conecta a la
     # ESP32) lo cambia; las pantallas lo usan para explicarle al usuario.
     ORIGEN = config.ORIGEN_SIMULACION
+    # Archivo donde se guarda solo cada ordeño (SistemaMQTT usa el de datos reales)
+    ARCHIVO_ORDENOS = config.ARCHIVO_ORDENOS_DEMO
 
     def __init__(self):
         # El rebaño empieza con la vaca 01, la del prototipo físico
@@ -396,7 +399,7 @@ class SimuladorSistema:
             "vaca": vaca.id,
             "nombre_vaca": vaca.nombre,
         }
-        self.registros.append(registro)
+        self._agregar_registro(registro)
         self._publicar(config.TOPICO_REGISTRO, {
             "ordeno": registro["ordeno"],
             "vaca": vaca.id,
@@ -408,6 +411,21 @@ class SimuladorSistema:
             texto += " (escenario)"
         self.registrar_evento(config.EVENTO_ORDENO, texto)
         return True, texto
+
+    def _agregar_registro(self, registro):
+        """Agrega un ordeño al historial y lo guarda en el CSV en ese momento.
+
+        Si el archivo no se puede escribir (por ejemplo, está abierto en
+        Excel), el ordeño sigue en el historial y se avisa al usuario.
+        """
+        self.registros.append(registro)
+        try:
+            guardar_ordeno(registro, self.ARCHIVO_ORDENOS)
+        except OSError:
+            texto = (f"El ordeño #{registro['ordeno']} no se pudo guardar en {self.ARCHIVO_ORDENOS}: "
+                     "cierre el archivo si está abierto en Excel")
+            self.registrar_evento(config.EVENTO_SISTEMA, texto)
+            self.avisos.append((texto, False))
 
     def responder_alerta(self, respuesta, identificador=None):
         """Lo que el ganadero responde a la alerta de posible celo de una vaca."""

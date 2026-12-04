@@ -48,6 +48,7 @@ DESCRIPCION_COMANDO = {
 class SistemaMQTT(SimuladorSistema):
 
     ORIGEN = config.ORIGEN_ESP32
+    ARCHIVO_ORDENOS = config.ARCHIVO_ORDENOS
 
     def __init__(self, cliente=None):
         # El cliente se crea ANTES de super().__init__(), porque el simulador
@@ -155,7 +156,7 @@ class SistemaMQTT(SimuladorSistema):
         balanza: queda a nombre de la vaca seleccionada en la interfaz."""
         vaca = self.vaca
         litros = round(float(datos["litros"]), 2)
-        self.registros.append({
+        self._agregar_registro({
             "ordeno": len(self.registros) + 1,
             "fecha": datetime.now(),
             "litros": litros,
