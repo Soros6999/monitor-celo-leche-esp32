@@ -30,7 +30,7 @@ class VistaRebano(VistaBase):
         super().__init__(
             titulo="Rebaño",
             subtitulo=f"Todas las vacas de un vistazo · hasta {config.MAX_VACAS} vacas con collar",
-            icono=ft.Icons.PETS,
+            icono=ft.Icons.HOLIDAY_VILLAGE,
         )
 
     # =============================================================

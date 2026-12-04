@@ -28,7 +28,7 @@ class AplicacionMonitor:
 
     # Secciones del menú: (texto, ícono normal, ícono seleccionado)
     SECCIONES = [
-        ("Rebaño", ft.Icons.PETS_OUTLINED, ft.Icons.PETS),
+        ("Rebaño", ft.Icons.HOLIDAY_VILLAGE_OUTLINED, ft.Icons.HOLIDAY_VILLAGE),
         ("Vaca", ft.Icons.SENSORS_OUTLINED, ft.Icons.SENSORS),
         ("Leche", ft.Icons.WATER_DROP_OUTLINED, ft.Icons.WATER_DROP),
         ("Historial", ft.Icons.TABLE_CHART_OUTLINED, ft.Icons.TABLE_CHART),

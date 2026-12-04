@@ -25,7 +25,7 @@ class SelectorVaca:
                 bgcolor=config.PANEL_2,
                 border=ft.Border.all(1, config.ACENTO),
                 content=ft.Row(tight=True, spacing=6, controls=[
-                    ft.Icon(ft.Icons.PETS, size=14, color=config.ACENTO),
+                    ft.Icon(ft.Icons.HOLIDAY_VILLAGE, size=14, color=config.ACENTO),
                     self.texto, self.punto,
                     ft.Icon(ft.Icons.ARROW_DROP_DOWN, size=16, color=config.TEXTO_SEC),
                 ]),
