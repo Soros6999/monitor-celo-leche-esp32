@@ -7,7 +7,7 @@
 #
 #   1. Magnitud: |a| = raíz(ax² + ay² + az²)  -> en reposo vale 1 g.
 #   2. Movimiento de una muestra = | |a| - 1 g |.
-#   3. Actividad = PROMEDIO del movimiento en una ventana de 10 s.
+#   3. Actividad = PROMEDIO del movimiento en una ventana (config.VENTANA_ACTIVIDAD_S).
 #   4. Línea base = actividad normal (3 ventanas de calibración y luego
 #      promedio móvil exponencial, solo en estado NORMAL).
 #   5. Razón = actividad / línea base  -> decide el estado, con histéresis.
@@ -124,7 +124,7 @@ class MonitorActividad:
             self.motivo = (f"Razón {self.razon:.2f}: se mantiene por histéresis "
                            f"(baja solo con menos de {self._umbral_salida():.2f})")
         else:
-            self.motivo = f"Razón {self.razon:.2f} → {config.NOMBRE_ESTADO[self.estado]}"
+            self.motivo = f"Razón {self.razon:.2f}: {config.NOMBRE_ESTADO[self.estado]}"
 
         if self.estado == config.ESTADO_NORMAL:
             # Solo con actividad normal se ajusta la línea base

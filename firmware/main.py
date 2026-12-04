@@ -1,9 +1,9 @@
-# main.py  —  ETAPA 4: sistema completo con comunicación MQTT.
+# main.py  —  Sistema completo: collar (MPU6050), balanza (HX711) y comunicación MQTT.
 #
 # Bucle principal NO bloqueante: cada tarea se ejecuta cuando le toca.
 #   Tarea 1: leer el MPU6050 cada 100 ms.
 #   Tarea 2: leer la balanza cuando el HX711 tenga un dato listo.
-#   Tarea 3: cada 10 s, evaluar la actividad, actualizar LEDs/buzzer y publicar.
+#   Tarea 3: al cerrar cada ventana (5 s), evaluar la actividad, actualizar LEDs/buzzer y publicar.
 #   Tarea 4: cada 2 s (ajustable por MQTT), publicar el peso de la leche.
 #   Tarea 5: si se presiona el botón (o llega cmd/registrar), registrar el ordeño y publicarlo.
 #   Tarea 6: revisar comandos MQTT (y responder cada uno) y reconectar si hace falta.
@@ -63,7 +63,7 @@ def registrar_ordeno():
     La usan el pulsador y el comando cmd/registrar: una sola función para
     que las dos formas de registrar sigan exactamente la misma regla.
     """
-    if not balanza.es_estable() or balanza.litros() <= 0.05:
+    if not balanza.es_estable() or balanza.litros() <= config.LITROS_MINIMOS_ORDENO:
         return False, "No se registró: el peso no está estable o el balde está vacío"
     litros = balanza.litros()
     registros.append(litros)
@@ -93,8 +93,8 @@ def ejecutar_comando(topico, mensaje):
 
     if topico == config.TOPICO_CFG_MUESTREO:
         valor = int(mensaje)
-        if valor < 500:                     # Mínimo 0.5 s para no saturar el broker
-            return False, "Intervalo rechazado: el mínimo es 500 ms"
+        if valor < config.INTERVALO_MINIMO_MS:
+            return False, "Intervalo rechazado: el mínimo es {} ms".format(config.INTERVALO_MINIMO_MS)
         intervalo_publicacion = valor
         return True, "Intervalo de publicación: {} ms".format(valor)
 
@@ -223,7 +223,7 @@ while True:
     buzzer.actualizar()
 
     # Tarea 8: movimiento en vivo. Sin esto la interfaz no ve nada durante
-    # los 30 s de calibración y solo se entera de un cambio cada 10 s.
+    # los 15 s de calibración y solo se entera de un cambio cada 5 s.
     if time.ticks_diff(ahora, ultima_publicacion_movimiento) >= config.INTERVALO_MOVIMIENTO_MS:
         ultima_publicacion_movimiento = ahora
         mqtt.publicar(config.TOPICO_MOVIMIENTO, {

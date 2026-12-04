@@ -97,8 +97,10 @@ class VistaVaca(VistaBase):
             ],
             alto=240, decimales=3, puntos_visibles=True,
         )
+        minutos = config.VENTANAS_EN_GRAFICA * config.VENTANA_ACTIVIDAD_S / 60
         tarjeta = self.tarjeta(ft.Column(spacing=12, controls=[
-            self.titulo_tarjeta("Actividad por ventana de 10 s (últimos 5 min)", ft.Icons.SHOW_CHART),
+            self.titulo_tarjeta(f"Actividad por ventana de {config.VENTANA_ACTIVIDAD_S} s "
+                                f"(últimos {minutos:g} min)", ft.Icons.SHOW_CHART),
             self.grafica_actividad.control,
         ]))
         tarjeta.col = ANCHO_GRANDE
@@ -140,7 +142,12 @@ class VistaVaca(VistaBase):
         self.botones_vaca.actualizar(d)
         vaca = d["vaca"]
         self.texto_titulo.value = vaca["nombre"]
-        collar = "la ESP32 de Wokwi (datos reales por MQTT)" if vaca["remota"] else "su collar"
+        if vaca["remota"]:
+            collar = "la ESP32 de Wokwi (datos reales por MQTT)"
+        elif d["origen"] == config.ORIGEN_ESP32:
+            collar = "un collar simulado (demostración)"
+        else:
+            collar = "su collar"
         self.texto_subtitulo.value = (f"Vaca #{vaca['id']} · actividad medida por {collar} "
                                       "y detección de posible celo")
         self._actualizar_estado(d)

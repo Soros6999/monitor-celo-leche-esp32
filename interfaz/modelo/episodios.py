@@ -6,8 +6,8 @@
 # UN solo diccionario: inicio, duración, el estado más alto que alcanzó, la
 # razón máxima y la respuesta del ganadero.
 #
-# ¿Por qué no guardar cada evaluación? Cada vaca se evalúa cada 10 s: con 5
-# vacas serían 1,800 registros por hora y la lista crecería sin límite. Una vaca
+# ¿Por qué no guardar cada evaluación? Cada vaca se evalúa cada 5 s: con 5
+# vacas serían 3,600 registros por hora y la lista crecería sin límite. Una vaca
 # entra en celo más o menos cada 21 días, así que los episodios son pocos.
 # Con MQTT real funciona igual: se arman con los mensajes del tópico .../estado.
 

@@ -30,7 +30,7 @@ class VistaRebano(VistaBase):
         super().__init__(
             titulo="Rebaño",
             subtitulo=f"Todas las vacas de un vistazo · hasta {config.MAX_VACAS} vacas con collar",
-            icono=ft.Icons.PETS,
+            icono=ft.Icons.HOLIDAY_VILLAGE,
         )
 
     # =============================================================
@@ -58,7 +58,8 @@ class VistaRebano(VistaBase):
         return self.tarjeta(ft.Column(spacing=12, controls=[
             self.titulo_tarjeta("Registrar una vaca", ft.Icons.ADD_CIRCLE_OUTLINE),
             ft.Text("Cada vaca lleva su propio collar: al registrarla, el collar aprende su "
-                    "actividad normal en 30 s y publica en su propio tópico (…/celo/vaca02/…).",
+                    f"actividad normal en {config.SEGUNDOS_CALIBRACION} s y publica en su propio "
+                    "tópico (…/celo/vaca02/…).",
                     size=12, color=config.TEXTO_SEC),
             ft.Row(spacing=12, vertical_alignment=ft.CrossAxisAlignment.START,
                    controls=[self.campo_nombre, self.boton_registrar]),
@@ -149,8 +150,10 @@ class VistaRebano(VistaBase):
             self.fila_vacas.controls = [t.control for t in self.tarjetas.values()]
 
         seleccionada = d["vaca"]["id"]
+        modo_esp32 = d["origen"] == config.ORIGEN_ESP32
         for v in vacas:
-            self.tarjetas[v["id"]].actualizar(v, v["id"] == seleccionada, puede_quitar=len(vacas) > 1)
+            self.tarjetas[v["id"]].actualizar(v, v["id"] == seleccionada, puede_quitar=len(vacas) > 1,
+                                              modo_esp32=modo_esp32)
 
         self.texto_cupo.value = f"{len(vacas)} de {d['max_vacas']} vacas registradas"
         self.barra_cupo.value = len(vacas) / d["max_vacas"]

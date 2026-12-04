@@ -107,7 +107,7 @@ class VistaLeche(VistaBase):
         self.balde.actualizar(kg)
         self.texto_litros.value = f"{d['litros']:.2f} L"
         self.texto_kg.value = f"{kg:.2f} kg ÷ {config.DENSIDAD_LECHE} kg/L"
-        if d["estable"] and d["litros"] > 0.05:
+        if d["estable"] and d["litros"] > config.LITROS_MINIMOS_ORDENO:
             self.chip_estable.actualizar("Peso estable: listo para registrar", config.VERDE)
             self.texto_accion.value = "Presione el pulsador de la balanza para guardar el ordeño."
         elif d["estable"]:
@@ -119,6 +119,9 @@ class VistaLeche(VistaBase):
 
     def _actualizar_estabilidad(self, d):
         self.grafica_lecturas.actualizar([d["lecturas_kg"]])
+        if d["origen"] == config.ORIGEN_ESP32:
+            self._estabilidad_esp32(d)
+            return
         ultimas = d["ultimas_lecturas"]
         if len(ultimas) < config.MUESTRAS_ESTABILIDAD:
             self.texto_regla.value = "Reuniendo lecturas…"
@@ -128,9 +131,27 @@ class VistaLeche(VistaBase):
         signo, resultado, color = ("<", "estable", config.VERDE) if diferencia < tolerancia \
             else ("≥", "no estable", config.AMARILLO)
         self.texto_regla.value = (f"Máx − mín de las últimas {len(ultimas)} lecturas = {diferencia * 1000:.0f} g "
-                                  f"{signo} {tolerancia * 1000:.0f} g  →  {resultado}")
+                                  f"{signo} {tolerancia * 1000:.0f} g: {resultado}")
         self.texto_regla.color = color
         self.texto_ultimas.value = "  ".join(f"{v:.3f}" for v in ultimas) + "  kg"
+
+    def _estabilidad_esp32(self, d):
+        """Con la ESP32 la regla la aplica ELLA sobre sus lecturas del HX711.
+
+        La interfaz solo recibe un peso cada pocos segundos: si calculara la
+        regla con esos pesos, mezclaría lecturas viejas y diría «no estable»
+        mientras la ESP32 dice «estable». Por eso aquí solo se informa lo que
+        decidió la ESP32.
+        """
+        self.grafica_lecturas.cambiar_nombre(0, "Peso que publica la ESP32")
+        resultado, color = ("estable", config.VERDE) if d["estable"] else ("no estable", config.AMARILLO)
+        self.texto_regla.value = (f"La ESP32 compara sus últimas {config.MUESTRAS_ESTABILIDAD} lecturas: "
+                                  f"si varían menos de {d['tolerancia_kg'] * 1000:.0f} g, el peso es estable. "
+                                  f"Ahora: {resultado}")
+        self.texto_regla.color = color
+        recibidos = d["ultimas_lecturas"]
+        self.texto_ultimas.value = ("Últimos pesos recibidos: " + "  ".join(f"{v:.2f}" for v in recibidos) + "  kg"
+                                    if recibidos else "Esperando el peso de la ESP32…")
 
     def _actualizar_resumen(self, d):
         registros = d["registros"]
@@ -156,7 +177,8 @@ class VistaLeche(VistaBase):
         self.lista_hoy.controls = [self._fila_ordeno(r) for r in reversed(hoy)]
 
     def _fila_ordeno(self, r):
-        origen = {"pulsador": "Pulsador", "escenario": "Escenario"}.get(r.get("origen"), "")
+        # Mismos nombres que el Historial (incluye «ESP32 (Wokwi)»)
+        origen = config.NOMBRE_ORIGEN.get(r.get("origen"), "")
         return ft.Container(
             padding=ft.Padding.symmetric(horizontal=12, vertical=10),
             border_radius=10,

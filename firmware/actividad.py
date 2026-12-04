@@ -7,7 +7,7 @@
 #      En reposo vale ~1 g (la gravedad), sin importar cómo esté orientado
 #      el sensor en el collar.
 #   2. Movimiento de una muestra = | |a| - 1 g |.
-#   3. Actividad de una ventana = PROMEDIO de esos valores durante 10 s.
+#   3. Actividad de una ventana = PROMEDIO de esos valores (ventana de 5 s).
 #   4. Línea base = actividad "normal" de la vaca (se calibra al inicio).
 #   5. Razón = actividad / línea base. Si es >= 2, posible celo.
 #   6. Histéresis: para BAJAR de estado, la razón debe quedar por debajo
@@ -37,7 +37,7 @@ class MonitorActividad:
         self.inicio_ventana = time.ticks_ms()
 
         # Movimiento de las últimas muestras: se publica cada segundo para que
-        # la interfaz dibuje la gráfica en vivo (la ventana de 10 s es lenta)
+        # la interfaz dibuje la gráfica en vivo (la ventana de 5 s es lenta para eso)
         self.recientes = []
 
         # Resultados de la última ventana completa
@@ -128,7 +128,7 @@ class MonitorActividad:
             self.linea_base = max(nueva, self.linea_base_minima)
 
     def cambiar_umbral_celo(self, valor):
-        """Permite cambiar el umbral (lo usará el comando MQTT más adelante)."""
+        """Cambia el umbral de celo (comando .../config/umbral). Debe ser mayor que el de actividad alta."""
         if valor > self.umbral_alta:
             self.umbral_celo = valor
             return True

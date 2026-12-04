@@ -11,12 +11,12 @@ class BannerAlarma:
 
     def __init__(self, al_silenciar):
         self.encendida = False
-        self.texto = ft.Text("", size=14, color="#FFFFFF", weight=ft.FontWeight.BOLD, expand=True)
+        self.texto = ft.Text("", size=14, color=config.BLANCO, weight=ft.FontWeight.BOLD, expand=True)
         self.boton = ft.Button(
             content="Silenciar buzzer",
             icon=ft.Icons.VOLUME_OFF,
             on_click=al_silenciar,     # Evento: equivale al command de Tkinter
-            bgcolor="#FFFFFF",
+            bgcolor=config.BLANCO,
             color=config.ROJO,
         )
         self.control = ft.Container(
@@ -28,7 +28,7 @@ class BannerAlarma:
             content=ft.Row(
                 spacing=12,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                controls=[ft.Icon(ft.Icons.WARNING_AMBER_ROUNDED, color="#FFFFFF", size=28),
+                controls=[ft.Icon(ft.Icons.WARNING_AMBER_ROUNDED, color=config.BLANCO, size=28),
                           self.texto, self.boton],
             ),
         )

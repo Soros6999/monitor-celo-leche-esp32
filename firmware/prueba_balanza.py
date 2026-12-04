@@ -1,6 +1,6 @@
 # prueba_balanza.py  —  Prueba aislada del módulo de balanza.
 # En Wokwi, pegar este contenido en main.py de una COPIA del proyecto.
-# (El main.py del repositorio lo integra Jonathan.)
+# (El main.py del repositorio ya integra la balanza con el resto del sistema.)
 #
 # - Al iniciar hace la tara (la balanza debe estar en 0 kg).
 # - Cada 500 ms muestra kg, litros y si el peso es estable.

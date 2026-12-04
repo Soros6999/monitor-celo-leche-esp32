@@ -1,5 +1,9 @@
 # exportacion.py
-# Exporta el historial (ordeños o episodios de celo) a un CSV para Excel.
+# Guarda el historial en archivos CSV que se abren con Excel:
+#   - exportar_csv / exportar_csv_celos: el botón «Exportar CSV» del Historial
+#     escribe un archivo nuevo con lo que se ve en la tabla.
+#   - guardar_ordeno: cada ordeño se AGREGA solo a un archivo fijo
+#     (ordenos.csv), así no se pierde aunque se cierre la aplicación.
 #
 # Está separado de la vista (igual que validacion.py) para que:
 #   - se pueda probar sin abrir la interfaz,
@@ -22,6 +26,15 @@ def _numero(valor):
     return f"{valor:.2f}".replace(".", config.DECIMAL_CSV)
 
 
+def _carpeta(carpeta=None):
+    """Carpeta de los CSV (la crea si no existe)."""
+    if carpeta is None:
+        # Ruta relativa a ESTE archivo, no a la carpeta desde donde se ejecutó
+        carpeta = os.path.join(os.path.dirname(os.path.abspath(__file__)), config.CARPETA_EXPORTES)
+    os.makedirs(carpeta, exist_ok=True)
+    return carpeta
+
+
 def _escribir(prefijo, encabezados, filas, carpeta=None):
     """Escribe un CSV nuevo y devuelve su ruta.
 
@@ -29,11 +42,7 @@ def _escribir(prefijo, encabezados, filas, carpeta=None):
     sobrescribir exportaciones anteriores. Si no se puede escribir (permisos,
     disco lleno), lanza OSError: la vista lo atrapa y avisa al usuario.
     """
-    if carpeta is None:
-        # Ruta relativa a ESTE archivo, no a la carpeta desde donde se ejecutó
-        carpeta = os.path.join(os.path.dirname(os.path.abspath(__file__)), config.CARPETA_EXPORTES)
-    os.makedirs(carpeta, exist_ok=True)
-    ruta = os.path.join(carpeta, f"{prefijo}_{datetime.now():%Y%m%d_%H%M%S}.csv")
+    ruta = os.path.join(_carpeta(carpeta), f"{prefijo}_{datetime.now():%Y%m%d_%H%M%S}.csv")
 
     # utf-8-sig agrega una marca al inicio para que Excel muestre bien la ñ y las tildes
     with open(ruta, "w", newline="", encoding="utf-8-sig") as archivo:
@@ -43,9 +52,9 @@ def _escribir(prefijo, encabezados, filas, carpeta=None):
     return ruta
 
 
-def exportar_csv(registros, carpeta=None):
-    """Ordeños: una fila por ordeño."""
-    filas = ([
+def _fila_ordeno(r):
+    """Una fila del CSV de ordeños (la usan la exportación y el guardado automático)."""
+    return [
         r["ordeno"],
         f"{r['fecha']:%Y-%m-%d}",
         f"{r['fecha']:%H:%M:%S}",
@@ -54,8 +63,29 @@ def exportar_csv(registros, carpeta=None):
         _numero(r["litros"]),
         _numero(r["kg"]),
         config.NOMBRE_ORIGEN.get(r["origen"], r["origen"]),
-    ] for r in registros)
-    return _escribir("historial", ENCABEZADOS, filas, carpeta)
+    ]
+
+
+def exportar_csv(registros, carpeta=None):
+    """Ordeños: una fila por ordeño."""
+    return _escribir("historial", ENCABEZADOS, (_fila_ordeno(r) for r in registros), carpeta)
+
+
+def guardar_ordeno(registro, archivo, carpeta=None):
+    """Agrega UN ordeño al final del archivo fijo y devuelve su ruta.
+
+    Si el archivo no existe, primero escribe los encabezados. Se abre en modo
+    "a" (agregar): lo anterior no se toca. Si Excel tiene el archivo abierto,
+    Windows no deja escribir y se lanza OSError: el modelo lo atrapa y avisa.
+    """
+    ruta = os.path.join(_carpeta(carpeta), archivo)
+    nuevo = not os.path.exists(ruta)
+    with open(ruta, "a", newline="", encoding="utf-8-sig") as salida:
+        escritor = csv.writer(salida, delimiter=config.SEPARADOR_CSV)
+        if nuevo:
+            escritor.writerow(ENCABEZADOS)
+        escritor.writerow(_fila_ordeno(registro))
+    return ruta
 
 
 def exportar_csv_celos(episodios, carpeta=None):

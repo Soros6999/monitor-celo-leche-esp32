@@ -1,11 +1,12 @@
 # modelo/simulador.py
-# Simulador del sistema completo: reemplaza a la ESP32 mientras no hay integración.
+# Simulador del sistema completo: es el MODO DEMOSTRACIÓN (no necesita la ESP32)
+# y la clase base de SistemaMQTT (modo ESP32).
 #
 # Hace lo mismo que el firmware:
 #   - genera lecturas del acelerómetro y de la balanza,
 #   - las procesa con MonitorActividad y BalanzaSimulada (misma lógica),
 #   - "publica" los mismos mensajes JSON en los mismos tópicos MQTT,
-#   - y obedece los mismos 5 comandos.
+#   - y obedece los mismos comandos (el registro del ordeño es registrar_ordeno()).
 #
 # Maneja un REBAÑO: una lista de objetos Vaca (modelo/vaca.py), cada uno con
 # su collar, su línea base y sus tópicos. La balanza es una sola porque es la
@@ -17,14 +18,16 @@
 #   - ESCENARIO: una demostración de 4 fases que se ejecuta UNA sola vez
 #     sobre la vaca que esté seleccionada al iniciarlo.
 #
-# Las vistas solo usan estado() y ejecutar_comando(). En la integración
-# final este simulador se cambia por un cliente MQTT real sin tocar las pantallas.
+# Las vistas solo usan estado() y ejecutar_comando(). Por eso SistemaMQTT
+# (modelo/sistema_mqtt.py) hereda de esta clase y se conectó a la ESP32 real
+# sin tocar las pantallas.
 
 import json
 import random
 from datetime import datetime, timedelta
 
 import config
+from exportacion import guardar_ordeno
 from modelo.balanza import BalanzaSimulada
 from modelo.episodios import RegistroCelos
 from modelo.vaca import Vaca
@@ -45,6 +48,8 @@ class SimuladorSistema:
     # De dónde vienen los datos. SistemaMQTT (la subclase que se conecta a la
     # ESP32) lo cambia; las pantallas lo usan para explicarle al usuario.
     ORIGEN = config.ORIGEN_SIMULACION
+    # Archivo donde se guarda solo cada ordeño (SistemaMQTT usa el de datos reales)
+    ARCHIVO_ORDENOS = config.ARCHIVO_ORDENOS_DEMO
 
     def __init__(self):
         # El rebaño empieza con la vaca 01, la del prototipo físico
@@ -80,9 +85,18 @@ class SimuladorSistema:
         self.celos = RegistroCelos()      # Historial del celo: un registro por episodio
         self.avisos = []                  # (texto, ok) que la interfaz debe mostrar una vez
 
+        self._arrancar()
+
+    def _arrancar(self):
+        """Datos y eventos con que empieza la aplicación.
+
+        En modo demostración se cargan ordeños y episodios de ejemplo para que
+        el historial no arranque vacío. SistemaMQTT lo sobrescribe: con la
+        ESP32 real los datos de ejemplo se verían inventados.
+        """
         self._cargar_ordenos_de_ejemplo()
         self.celos.cargar_ejemplos()
-        self.registrar_evento(config.EVENTO_SISTEMA, "Sistema iniciado con datos simulados")
+        self.registrar_evento(config.EVENTO_SISTEMA, "Modo demostración iniciado con datos simulados")
         self.registrar_evento(config.EVENTO_CONEXION, "Conectado al broker (simulado)")
         self._publicar(config.TOPICO_CONEXION, "conectado")
 
@@ -120,7 +134,7 @@ class SimuladorSistema:
         self.vacas.append(vaca)
         self.registrar_evento(config.EVENTO_SISTEMA,
                               f"{vaca.etiqueta} registrada en el rebaño: calibrando su línea base")
-        return True, f"{vaca.etiqueta} registrada. Su collar aprende lo normal en 30 s"
+        return True, f"{vaca.etiqueta} registrada. Su collar aprende lo normal en {config.SEGUNDOS_CALIBRACION} s"
 
     def quitar_vaca(self, identificador):
         """Saca una vaca del rebaño. Sus ordeños se conservan en el historial."""
@@ -204,7 +218,11 @@ class SimuladorSistema:
         if estado_anterior == config.ESTADO_CALIBRANDO:
             self.registrar_evento(config.EVENTO_SISTEMA,
                                   f"{vaca.etiqueta}: línea base calibrada en {m.linea_base:.4f} g")
-        elif m.estado != estado_anterior:
+            # Lo que sigue se compara con Normal. Una vaca simulada siempre
+            # termina la calibración en Normal; la de la ESP32 puede llegar ya
+            # en celo (la app se abrió en medio de un episodio) y debe avisar.
+            estado_anterior = config.ESTADO_NORMAL
+        if m.estado != estado_anterior:
             nombre = config.NOMBRE_ESTADO[m.estado]
             tipo = config.EVENTO_ALERTA if m.estado != config.ESTADO_NORMAL else config.EVENTO_SISTEMA
             self.registrar_evento(tipo, f"{vaca.etiqueta}: {nombre} (razón {m.razon:.2f})")
@@ -294,7 +312,7 @@ class SimuladorSistema:
         t = self.tiempo_escenario
         # A los 45 s la vaca se asusta: un pico corto que NO debe dar alarma
         if 45 <= t < 45 + dt * 1.5 and self.fase == 0:
-            self.vaca_escenario.provocar_pico(duracion=1.5, intensidad=0.28)
+            self.vaca_escenario.provocar_pico(config.DURACION_SUSTO_S, config.INTENSIDAD_SUSTO_G)
             self.registrar_evento(config.EVENTO_SISTEMA, "Escenario: la vaca se asusta y corre un momento")
         # Un ordeño durante la primera fase, para mostrar la balanza
         if 15 <= t < 45:
@@ -323,7 +341,7 @@ class SimuladorSistema:
         }
 
     # =============================================================
-    # Comandos (los mismos 5 que recibe el firmware por MQTT)
+    # Comandos (los que recibe el firmware por MQTT, menos el de registrar)
     # =============================================================
     def ejecutar_comando(self, topico, mensaje):
         """Procesa un comando como lo haría procesar_comando() en la ESP32.
@@ -341,8 +359,8 @@ class SimuladorSistema:
             texto = f"{vaca.etiqueta}: umbral de celo cambiado a {valor:.2f}"
         elif topico == config.TOPICO_CFG_MUESTREO:
             valor = int(mensaje)
-            if valor < 500:
-                return False, "El intervalo mínimo es 500 ms"
+            if valor < config.INTERVALO_MINIMO_MS:
+                return False, f"El intervalo mínimo es {config.INTERVALO_MINIMO_MS} ms"
             self.intervalo_publicacion_ms = valor
             texto = f"Intervalo de publicación: {valor / 1000:g} s"
         elif topico == config.TOPICO_CMD_TARA:
@@ -380,7 +398,7 @@ class SimuladorSistema:
         """Equivale a presionar el pulsador de la balanza. El ordeño queda a
         nombre de la vaca seleccionada (o de la que se indique)."""
         vaca = vaca or self.vaca
-        if not self.balanza.es_estable() or self.balanza.litros() <= 0.05:
+        if not self.balanza.es_estable() or self.balanza.litros() <= config.LITROS_MINIMOS_ORDENO:
             return False, "No se registró: el peso no está estable o el balde está vacío"
         litros = self.balanza.litros()
         registro = {
@@ -392,7 +410,7 @@ class SimuladorSistema:
             "vaca": vaca.id,
             "nombre_vaca": vaca.nombre,
         }
-        self.registros.append(registro)
+        self._agregar_registro(registro)
         self._publicar(config.TOPICO_REGISTRO, {
             "ordeno": registro["ordeno"],
             "vaca": vaca.id,
@@ -404,6 +422,21 @@ class SimuladorSistema:
             texto += " (escenario)"
         self.registrar_evento(config.EVENTO_ORDENO, texto)
         return True, texto
+
+    def _agregar_registro(self, registro):
+        """Agrega un ordeño al historial y lo guarda en el CSV en ese momento.
+
+        Si el archivo no se puede escribir (por ejemplo, está abierto en
+        Excel), el ordeño sigue en el historial y se avisa al usuario.
+        """
+        self.registros.append(registro)
+        try:
+            guardar_ordeno(registro, self.ARCHIVO_ORDENOS)
+        except OSError:
+            texto = (f"El ordeño #{registro['ordeno']} no se pudo guardar en {self.ARCHIVO_ORDENOS}: "
+                     "cierre el archivo si está abierto en Excel")
+            self.registrar_evento(config.EVENTO_SISTEMA, texto)
+            self.avisos.append((texto, False))
 
     def responder_alerta(self, respuesta, identificador=None):
         """Lo que el ganadero responde a la alerta de posible celo de una vaca."""

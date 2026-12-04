@@ -1,9 +1,10 @@
 # vistas/inicio.py
 # Pantalla de inicio: el usuario elige de dónde vienen los datos.
 #
-#   - Simulación: todo el rebaño simulado. No necesita internet ni Wokwi.
-#   - ESP32 (Wokwi): la vaca 01 y la balanza vienen de la ESP32 simulada en
-#     Wokwi, por MQTT; las demás vacas siguen simuladas (modo híbrido).
+#   - ESP32 (el producto, va primero): la vaca 01 y la balanza vienen de la
+#     ESP32 simulada en Wokwi, por MQTT; las demás vacas tienen collar simulado.
+#   - Modo demostración: todo el rebaño simulado. No necesita internet ni
+#     Wokwi; sirve para aprender a usar el sistema y como respaldo.
 #
 # No hereda de VistaBase: no es una pantalla del menú, aparece una sola vez
 # antes de crear la aplicación. Solo avisa la elección con un callback
@@ -11,6 +12,7 @@
 
 import flet as ft
 import config
+from componentes.marca import icono_marca
 
 
 class PantallaInicio:
@@ -25,12 +27,15 @@ class PantallaInicio:
                 tight=True, spacing=24, scroll=ft.ScrollMode.AUTO,
                 horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=[
-                    ft.Icon(ft.Icons.AGRICULTURE, color=config.ACENTO, size=56),
-                    ft.Text(config.TITULO_APP, size=28, weight=ft.FontWeight.BOLD, color=config.TEXTO),
-                    ft.Text("¿De dónde quiere tomar los datos?", size=15, color=config.TEXTO_SEC),
+                    icono_marca(96),
+                    ft.Column(spacing=2, horizontal_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+                        ft.Text(config.TITULO_APP, size=34, weight=ft.FontWeight.BOLD, color=config.TEXTO),
+                        ft.Text(config.SUBTITULO_APP, size=16, color=config.ACENTO),
+                    ]),
+                    ft.Text("¿Cómo quiere empezar?", size=15, color=config.TEXTO_SEC),
                     ft.ResponsiveRow(
                         spacing=16, run_spacing=16, width=880,
-                        controls=[self._opcion_simulacion(), self._opcion_esp32()],
+                        controls=[self._opcion_esp32(), self._opcion_simulacion()],
                     ),
                     ft.Text("Para cambiar de modo, cierre la aplicación y ábrala de nuevo.",
                             size=12, color=config.TEXTO_SEC),
@@ -64,12 +69,12 @@ class PantallaInicio:
 
     def _opcion_simulacion(self):
         return self._tarjeta(
-            ft.Icons.SCIENCE, config.MORADO, "Simulación",
+            ft.Icons.SCIENCE, config.MORADO, "Modo demostración",
             "Todo el rebaño es simulado. Usted controla cómo se mueve cada vaca.",
             ["No necesita internet ni Wokwi",
-             "Incluye el escenario de demostración y el reloj acelerado",
+             "Incluye un escenario guiado y el reloj acelerado",
              "Ideal para aprender a usar el sistema"],
-            ft.OutlinedButton(content="Entrar en modo Simulación", icon=ft.Icons.SCIENCE,
+            ft.OutlinedButton(content="Entrar en modo demostración", icon=ft.Icons.SCIENCE,
                               on_click=lambda e: self.al_elegir(config.ORIGEN_SIMULACION)),
         )
 
@@ -77,9 +82,9 @@ class PantallaInicio:
         enlace = ft.TextButton(content="Abrir el proyecto en Wokwi", icon=ft.Icons.OPEN_IN_NEW,
                                url=config.URL_WOKWI)
         return self._tarjeta(
-            ft.Icons.SENSORS, config.ACENTO, "ESP32 (Wokwi)",
+            ft.Icons.SENSORS, config.ACENTO, "Collar y balanza (ESP32)",
             "La vaca 01 y la balanza son la ESP32 simulada en Wokwi. "
-            "Las demás vacas siguen simuladas.",
+            "Las demás vacas tienen collar simulado.",
             ["Necesita internet (broker " + config.MQTT_BROKER + ")",
              "Primero abra Wokwi y presione el botón verde «Start»",
              "Los comandos de Control llegan a la ESP32 y ella responde"],

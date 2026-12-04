@@ -1,7 +1,7 @@
 # componentes/medidor.py
 # Medidor de la razón (actividad ÷ línea base) con las tres zonas de color.
 #
-#   0 ─── verde ─── 1.5 ── amarillo ── 2.0 ───── rojo ───── 4
+#   0 ─── verde ─── 1.5 ── amarillo ── 2.0 ───── rojo ───── 4 (o umbral + 1)
 #                          ▲ razón actual
 #
 # El ancho de cada zona es proporcional a su rango (expand), así el medidor
@@ -12,6 +12,7 @@ import flet as ft
 import config
 
 ESCALA_MAXIMA = 4.0      # La razón se dibuja hasta 4 (más allá queda al final)
+ZONA_ROJA_MINIMA = 1.0   # Si el umbral de celo es alto, la escala crece para que el rojo se vea
 UNIDADES = 100           # Resolución de los "expand" (centésimas de razón)
 
 
@@ -34,10 +35,11 @@ class MedidorRazon:
 
         self.etiqueta_alta = ft.Text("", size=11, color=config.TEXTO_SEC)
         self.etiqueta_celo = ft.Text("", size=11, color=config.TEXTO_SEC)
+        self.etiqueta_maxima = ft.Text("", size=11, color=config.TEXTO_SEC)
         self.etiquetas = ft.Row(spacing=0, controls=[
             ft.Container(content=ft.Text("0", size=11, color=config.TEXTO_SEC)),
             self.etiqueta_alta, self.etiqueta_celo,
-            ft.Container(content=ft.Text(f"{ESCALA_MAXIMA:g}+", size=11, color=config.TEXTO_SEC)),
+            ft.Container(content=self.etiqueta_maxima),
         ])
 
         self.control = ft.Column(spacing=2, controls=[
@@ -53,21 +55,26 @@ class MedidorRazon:
             return                          # Nada cambió: no se redibuja
         self._ultimo = clave
 
+        # El umbral de celo se puede subir hasta 5: sin esto la zona roja
+        # quedaría con un ancho negativo y el medidor se dibujaría mal
+        escala = max(ESCALA_MAXIMA, umbral_celo + ZONA_ROJA_MINIMA)
+
         # Zonas proporcionales a su rango
         self.zona_verde.expand = int(umbral_alta * UNIDADES)
         self.zona_amarilla.expand = int((umbral_celo - umbral_alta) * UNIDADES)
-        self.zona_roja.expand = int((ESCALA_MAXIMA - umbral_celo) * UNIDADES)
+        self.zona_roja.expand = int((escala - umbral_celo) * UNIDADES)
 
         # Etiquetas de los umbrales bajo el borde de cada zona
         self.etiqueta_alta.value = f"{umbral_alta:g}"
         self.etiqueta_celo.value = f"{umbral_celo:g}"
+        self.etiqueta_maxima.value = f"{escala:g}+"
         self.etiquetas.controls[0].expand = int(umbral_alta * UNIDADES)
         self.etiquetas.controls[1].expand = int((umbral_celo - umbral_alta) * UNIDADES)
-        self.etiquetas.controls[2].expand = int((ESCALA_MAXIMA - umbral_celo) * UNIDADES)
+        self.etiquetas.controls[2].expand = int((escala - umbral_celo) * UNIDADES)
 
         # Posición del marcador
         self.marcador.visible = visible
-        posicion = max(0.0, min(razon, ESCALA_MAXIMA))
+        posicion = max(0.0, min(razon, escala))
         self.relleno_izq.expand = max(int(posicion * UNIDADES), 1)
-        self.relleno_der.expand = max(int((ESCALA_MAXIMA - posicion) * UNIDADES), 1)
+        self.relleno_der.expand = max(int((escala - posicion) * UNIDADES), 1)
         self.texto_marcador.value = f"{razon:.2f}"

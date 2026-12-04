@@ -81,14 +81,14 @@ class VacaRemota(Vaca):
         return reinicio
 
     def recibir_actividad(self, datos):
-        """celo/vaca01/actividad (cada 10 s). Llega justo antes de .../estado."""
+        """celo/vaca01/actividad (al cerrar cada ventana). Llega justo antes de .../estado."""
         m = self.monitor
         m.actividad = float(datos["actividad"])
         m.linea_base = float(datos["linea_base"])
         m.razon = float(datos["razon"])
 
     def recibir_estado(self, datos):
-        """celo/vaca01/estado (cada 10 s): cierra una ventana."""
+        """celo/vaca01/estado (al cerrar cada ventana): cierra una ventana."""
         estado = datos["estado"]
         if estado not in config.NOMBRE_ESTADO:
             raise ValueError(f"estado desconocido: {estado}")
@@ -100,7 +100,7 @@ class VacaRemota(Vaca):
         m.ventanas_calibradas = m.ventanas_calibracion
         m.tiempo_ventana = 0.0
         m.muestras = 0
-        m.motivo = f"Razón {m.razon:.2f} → {config.NOMBRE_ESTADO[estado]} (calculado en la ESP32)"
+        m.motivo = f"Razón {m.razon:.2f}: {config.NOMBRE_ESTADO[estado]} (calculado en la ESP32)"
         m.ventanas.append({"actividad": m.actividad, "linea_base": m.linea_base,
                            "razon": m.razon, "estado": m.estado})
         del m.ventanas[:-config.VENTANAS_EN_GRAFICA]

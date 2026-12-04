@@ -81,9 +81,10 @@ def test_mensajes_rotos_no_detienen_la_interfaz(sistema):
     sistema.cliente.llega(config.TOPICO_ESTADO, "esto no es json")
     sistema.cliente.llega(config.TOPICO_ESTADO, {"estado": "BAILANDO"})
     sistema.cliente.llega(config.TOPICO_PESO, {"litros": 3})          # Falta "kg"
+    sistema.cliente.llega(config.TOPICO_MOVIMIENTO, "[1, 2]")          # JSON, pero no un objeto
     sistema.avanzar(0.5)
     ignorados = [e for e in sistema.eventos if "Mensaje ignorado" in e.mensaje]
-    assert len(ignorados) == 3
+    assert len(ignorados) == 4
     assert sistema.estado()["estado"] == config.ESTADO_NORMAL
 
 
@@ -153,3 +154,88 @@ def test_la_vaca_de_la_esp32_no_se_puede_quitar(sistema):
 def test_el_registro_de_ordeno_desde_la_interfaz_se_pide_a_la_esp32(sistema):
     ok, _ = sistema.registrar_ordeno()
     assert ok and sistema.cliente.publicados[-1] == (config.TOPICO_CMD_REGISTRAR, "1")
+
+
+def test_leche_muestra_la_estabilidad_que_decide_la_esp32(sistema):
+    """Los pesos llegan cada 2 s: la interfaz no debe recalcular la regla con ellos."""
+    from vistas.leche import VistaLeche
+    for kg in (0.0, 0.0, 0.0, 0.0, 8.0):              # Se acaba de verter la leche
+        sistema.cliente.llega(config.TOPICO_PESO, {"kg": kg, "litros": kg / 1.03, "estable": True})
+    sistema.avanzar(0.5)
+    vista = VistaLeche()
+    vista.actualizar(sistema.estado())
+    assert vista.texto_regla.value.endswith("Ahora: estable")
+
+
+@pytest.mark.parametrize("responder", [
+    lambda s: s.responder_alerta("confirmar", "01"),
+    lambda s: s.responder_alerta("falsa", "01"),
+    lambda s: s.posponer_alerta("01"),
+])
+def test_responder_la_alerta_de_la_esp32_calla_su_buzzer(sistema, responder):
+    evaluar(sistema, 0.06, 0.02, "CELO_PROBABLE")
+    responder(sistema)
+    assert sistema.cliente.publicados[-1] == (config.TOPICO_CMD_BUZZER, "silenciar")
+
+
+def test_responder_la_alerta_de_una_vaca_simulada_no_toca_el_buzzer_real(sistema):
+    sistema.registrar_vaca("Lola")
+    sistema.posponer_alerta("02")
+    assert (config.TOPICO_CMD_BUZZER, "silenciar") not in sistema.cliente.publicados
+
+
+def test_si_la_app_abre_con_la_vaca_ya_en_celo_tambien_avisa():
+    """La primera evaluación que llega ya es CELO_PROBABLE (la ESP32 llevaba rato encendida)."""
+    s = SistemaMQTT(ClienteFalso())
+    s.cliente.llega(config.TOPICO_CONEXION, "conectado")
+    evaluar(s, 0.06, 0.02, "CELO_PROBABLE")
+    assert s.estado()["alerta_pendiente"]["id"] == "01"
+
+
+def test_el_ordeno_de_la_esp32_muestra_su_origen_en_leche(sistema):
+    from vistas.leche import VistaLeche
+    sistema.cliente.llega(config.TOPICO_REGISTRO, {"ordeno": 1, "litros": 7.77, "total": 7.77})
+    sistema.avanzar(0.5)
+    fila = VistaLeche()._fila_ordeno(sistema.registros[-1])
+    assert fila.content.controls[-1].value == config.NOMBRE_ORIGEN[config.ORIGEN_ESP32]
+
+
+def test_cada_ordeno_de_la_esp32_se_guarda_solo_en_el_csv(sistema, carpeta_exportes_temporal):
+    for litros in (7.77, 9.1):
+        sistema.cliente.llega(config.TOPICO_REGISTRO, {"ordeno": 1, "litros": litros, "total": litros})
+    sistema.avanzar(0.5)
+    archivo = carpeta_exportes_temporal / config.ARCHIVO_ORDENOS
+    lineas = archivo.read_text(encoding="utf-8-sig").splitlines()
+    assert len(lineas) == 3                                   # Encabezados + 2 ordeños
+    assert lineas[1].endswith("7,77;8,00;ESP32 (Wokwi)")
+
+
+def test_si_el_csv_no_se_puede_escribir_el_ordeno_no_se_pierde(sistema, monkeypatch):
+    def archivo_bloqueado(*args):
+        raise PermissionError("abierto en Excel")
+    monkeypatch.setattr("modelo.simulador.guardar_ordeno", archivo_bloqueado)
+    sistema.cliente.llega(config.TOPICO_REGISTRO, {"ordeno": 1, "litros": 7.77, "total": 7.77})
+    sistema.avanzar(0.5)
+    assert sistema.registros[-1]["litros"] == 7.77
+    assert any(not ok and "Excel" in texto for texto, ok in sistema.tomar_avisos())
+
+
+def test_el_modo_esp32_arranca_sin_datos_de_ejemplo(sistema):
+    """Con la ESP32 real, ordeños y episodios inventados confundirían al ganadero."""
+    from modelo.simulador import SimuladorSistema
+    assert sistema.registros == [] and sistema.celos.episodios == []
+    demostracion = SimuladorSistema()
+    assert demostracion.registros and demostracion.celos.episodios
+
+
+def test_control_aclara_que_el_umbral_de_un_collar_simulado_no_va_a_la_esp32(sistema):
+    from vistas.control import VistaControl
+    vista = VistaControl(sistema, al_cambiar=lambda: None, notificar=lambda *a: None)
+    sistema.registrar_vaca("Lola")
+    sistema.seleccionar_vaca("02")
+    vista.actualizar(sistema.estado())
+    assert vista.texto_topico_umbral.value.startswith("Collar simulado")
+    assert vista.titulo_simulacion.value == "Collares simulados (demostración)"
+    sistema.seleccionar_vaca("01")
+    vista.actualizar(sistema.estado())
+    assert "celo/vaca01/config/umbral" in vista.texto_topico_umbral.value

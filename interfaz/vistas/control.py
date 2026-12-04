@@ -5,7 +5,8 @@
 #      Comportamiento de la vaca, escenario de demostración, reloj y balde.
 #      Si la vaca seleccionada es la ESP32 (modo ESP32), en vez de esos
 #      controles se explica cómo moverla en Wokwi: sus sensores están allá.
-#   2. COMANDOS A LA ESP32: los mismos 5 comandos MQTT del firmware.
+#   2. COMANDOS A LA ESP32: los comandos MQTT del firmware (el de registrar
+#      el ordeño es el botón de la balanza).
 #      Cada campo de texto se VALIDA antes de enviar.
 #
 # Eventos usados:
@@ -39,32 +40,35 @@ class VistaControl(VistaBase):
     # Construcción
     # =============================================================
     def construir(self):
-        self.encabezado_simulacion = self._encabezado_seccion(
-            "Simulación", "Reemplaza a los sensores mientras no hay ESP32 conectada",
-            ft.Icons.SCIENCE, config.MORADO)
+        # El título y el subtítulo de la simulación cambian según el modo
+        encabezado_simulacion, self.titulo_simulacion, self.subtitulo_simulacion = self._encabezado_seccion(
+            "Modo demostración", "", ft.Icons.SCIENCE, config.MORADO)
+        encabezado_comandos, _, _ = self._encabezado_seccion(
+            "Comandos a la ESP32", "Se envían por MQTT; los mismos que recibe el firmware",
+            ft.Icons.SETTINGS_REMOTE, config.ACENTO)
         return [
-            self.encabezado_simulacion,
+            encabezado_simulacion,
             ft.ResponsiveRow(spacing=16, run_spacing=16, controls=[
                 self._tarjeta_vaca(), self._tarjeta_balanza(),
             ]),
-            self._encabezado_seccion("Comandos a la ESP32", "Se envían por MQTT; los mismos que recibe el firmware",
-                                     ft.Icons.SETTINGS_REMOTE, config.ACENTO),
+            encabezado_comandos,
             ft.ResponsiveRow(spacing=16, run_spacing=16, controls=[
                 self._comando_umbral(), self._comando_calibrar(), self._comando_intervalo(),
                 self._comando_tara(), self._comando_buzzer(),
             ]),
         ]
 
-    def _encabezado_seccion(self, titulo, subtitulo, icono, color):
+    @staticmethod
+    def _encabezado_seccion(titulo, subtitulo, icono, color):
+        """Devuelve (fila, texto del título, texto del subtítulo): los textos se
+        entregan aparte para poder cambiarlos sin buscarlos dentro de la fila."""
+        texto_titulo = ft.Text(titulo, size=18, weight=ft.FontWeight.BOLD, color=config.TEXTO)
+        texto_subtitulo = ft.Text(subtitulo, size=12, color=config.TEXTO_SEC)
         fila = ft.Row(spacing=10, controls=[
             ft.Icon(icono, color=color, size=22),
-            ft.Column(spacing=0, expand=True, controls=[
-                ft.Text(titulo, size=18, weight=ft.FontWeight.BOLD, color=config.TEXTO),
-                ft.Text(subtitulo, size=12, color=config.TEXTO_SEC),
-            ]),
+            ft.Column(spacing=0, expand=True, controls=[texto_titulo, texto_subtitulo]),
         ])
-        fila.texto_subtitulo = fila.controls[1].controls[1]   # Para cambiarlo según el modo
-        return fila
+        return fila, texto_titulo, texto_subtitulo
 
     def _aviso_wokwi(self, pasos):
         """Recuadro con los pasos para manejar en Wokwi un sensor de la ESP32."""
@@ -123,7 +127,7 @@ class VistaControl(VistaBase):
             self.deslizador_movimiento,
             ft.Row(spacing=6, controls=[
                 ft.Icon(ft.Icons.INFO_OUTLINE, size=14, color=config.TEXTO_SEC),
-                ft.Text("El estado se evalúa al cerrar cada ventana de 10 s: "
+                ft.Text(f"El estado se evalúa al cerrar cada ventana de {config.VENTANA_ACTIVIDAD_S} s: "
                         "un cambio se ve en la siguiente evaluación.",
                         size=12, color=config.TEXTO_SEC, expand=True),
             ]),
@@ -140,7 +144,7 @@ class VistaControl(VistaBase):
             self._subtitulo("Realismo"),
             self.interruptor_espontaneos,
             self.boton_susto,
-            ft.Text("Un pico corto sube como mucho a amarillo: la ventana de 10 s lo promedia "
+            ft.Text(f"Un pico corto sube como mucho a amarillo: la ventana de {config.VENTANA_ACTIVIDAD_S} s lo promedia "
                     "y no da una falsa alarma de celo.", size=12, color=config.TEXTO_SEC),
         ])
 
@@ -175,9 +179,9 @@ class VistaControl(VistaBase):
         self.aviso_vaca_wokwi = self._aviso_wokwi([
             "En Wokwi, haga clic sobre el sensor MPU6050 (el acelerómetro).",
             "Suba «Acceleration X»: con 0.26 g pasa a Actividad alta y con 0.5 g a Posible celo.",
-            "El estado cambia cuando la ESP32 cierra la ventana de 10 s; "
+            f"El estado cambia cuando la ESP32 cierra la ventana de {config.VENTANA_ACTIVIDAD_S} s; "
             "la gráfica de movimiento cambia cada segundo.",
-            "Al iniciar, deje el sensor quieto 30 s: la ESP32 aprende lo normal.",
+            f"Al iniciar, deje el sensor quieto {config.SEGUNDOS_CALIBRACION} s: la ESP32 aprende lo normal.",
         ])
         self.separador_1 = ft.Divider(height=1, color=config.BORDE)
         self.separador_2 = ft.Divider(height=1, color=config.BORDE)
@@ -222,7 +226,7 @@ class VistaControl(VistaBase):
             "Espere a que diga «estable» y presione el pulsador de Wokwi o el botón de abajo.",
         ])
         tarjeta = self.tarjeta(ft.Column(spacing=14, controls=[
-            self._titulo_tarjeta("Balanza (celda de carga + HX711)", ft.Icons.SCALE),
+            self.titulo_tarjeta("Balanza (celda de carga + HX711)", ft.Icons.SCALE),
             self.aviso_balanza_wokwi,
             self.panel_carga,
             self.texto_lectura,
@@ -239,7 +243,7 @@ class VistaControl(VistaBase):
         texto_topico = texto_topico or ft.Text(size=11, color=config.MORADO, selectable=True)
         texto_topico.value = self._texto_topico(topico)
         tarjeta = self.tarjeta(ft.Column(spacing=12, controls=[
-            self._titulo_tarjeta(titulo, icono),
+            self.titulo_tarjeta(titulo, icono),
             *contenido,
             texto_topico,
         ]), padding=16)
@@ -274,7 +278,7 @@ class VistaControl(VistaBase):
             value="",
             hint_text="Ej.: 10",
             suffix="kg",
-            helper=f"Entre 0.1 y {config.PESO_CALIBRACION_MAXIMO:g} kg",
+            helper=f"Entre {config.PESO_CALIBRACION_MINIMO:g} y {config.PESO_CALIBRACION_MAXIMO:g} kg",
             keyboard_type=ft.KeyboardType.NUMBER,
             on_change=self._validar_peso,
             on_submit=self._enviar_calibracion,
@@ -312,12 +316,6 @@ class VistaControl(VistaBase):
             self.interruptor_buzzer,
         ])
 
-    def _titulo_tarjeta(self, texto, icono):
-        return ft.Row(spacing=8, controls=[
-            ft.Icon(icono, size=18, color=config.ACENTO),
-            ft.Text(texto, size=15, weight=ft.FontWeight.W_600, color=config.TEXTO, expand=True),
-        ])
-
     # =============================================================
     # Eventos de la simulación
     # =============================================================
@@ -349,7 +347,7 @@ class VistaControl(VistaBase):
         self.al_cambiar()
 
     def _provocar_susto(self, e):
-        self.simulador.provocar_pico(duracion=1.5, intensidad=0.28)
+        self.simulador.provocar_pico(config.DURACION_SUSTO_S, config.INTENSIDAD_SUSTO_G)
         self.simulador.registrar_evento(config.EVENTO_SISTEMA, "Simulación: la vaca se asusta y corre un momento")
         self.notificar("Susto provocado: observe la gráfica de movimiento instantáneo en la pantalla Vaca")
         self.al_cambiar()
@@ -383,7 +381,8 @@ class VistaControl(VistaBase):
     def _validar_umbral(self, e=None):
         """Revisa el campo en cada tecla: muestra el error y habilita el botón."""
         valor, error = validar_decimal(self.campo_umbral.value, config.UMBRAL_ACTIVIDAD_ALTA,
-                                       config.UMBRAL_CELO_MAXIMO, "El umbral", incluir_minimo=False)
+                                       config.UMBRAL_CELO_MAXIMO, "El umbral", incluir_minimo=False,
+                                       decimales=2)      # Se envía con 2 decimales
         self.campo_umbral.error = error
         self.boton_umbral.disabled = error is not None
         return valor
@@ -396,7 +395,8 @@ class VistaControl(VistaBase):
         self._enviar(config.topico_vaca(self.id_vaca, "config/umbral"), f"{valor:.2f}")
 
     def _validar_peso(self, e=None):
-        valor, error = validar_decimal(self.campo_peso.value, 0.1, config.PESO_CALIBRACION_MAXIMO, "El peso")
+        valor, error = validar_decimal(self.campo_peso.value, config.PESO_CALIBRACION_MINIMO,
+                                       config.PESO_CALIBRACION_MAXIMO, "El peso")
         self.campo_peso.error = error
         self.boton_calibrar.disabled = error is not None
         return valor
@@ -418,7 +418,7 @@ class VistaControl(VistaBase):
         self._enviar(config.TOPICO_CMD_BUZZER, "silenciar" if e.control.value else "activar")
 
     def _enviar(self, topico, mensaje):
-        """Envía el comando a la fuente de datos (hoy el simulador; luego MQTT)."""
+        """Envía el comando a la fuente de datos: el simulador o la ESP32 por MQTT."""
         ok, texto = self.simulador.ejecutar_comando(topico, mensaje)
         self.notificar(texto, ok)
         self.al_cambiar()
@@ -432,9 +432,14 @@ class VistaControl(VistaBase):
         esp32:  la aplicación está en modo ESP32 (híbrido).
         remota: la vaca seleccionada ES la ESP32 (sus sensores están en Wokwi).
         """
-        self.encabezado_simulacion.texto_subtitulo.value = (
-            "Vacas simuladas. La vaca 01 y la balanza se manejan en Wokwi" if esp32
-            else "Reemplaza a los sensores mientras no hay ESP32 conectada")
+        if esp32:
+            self.titulo_simulacion.value = "Collares simulados (demostración)"
+            self.subtitulo_simulacion.value = ("Para las vacas sin ESP32. La vaca 01 y la balanza "
+                                               "se manejan en Wokwi")
+        else:
+            self.titulo_simulacion.value = "Modo demostración"
+            self.subtitulo_simulacion.value = ("Reemplaza a los sensores: usted decide cómo se mueve "
+                                               "la vaca y cuánta leche cae al balde")
         self.aviso_vaca_wokwi.visible = remota
         self.selector_modo.visible = not esp32          # El escenario es solo de Simulación
         self.panel_realismo.visible = not remota
@@ -452,7 +457,11 @@ class VistaControl(VistaBase):
         self.texto_titulo_vaca.value = f"{vaca['etiqueta']} · {collar}"
         pulsador = "pulsador de la ESP32" if esp32 else "pulsador"
         self.boton_ordeno.content = f"Presionar el {pulsador}: ordeño de {vaca['nombre']}"
-        self.texto_topico_umbral.value = self._texto_topico(config.topico_vaca(vaca["id"], "config/umbral"))
+        if esp32 and not vaca["remota"]:
+            # El umbral de un collar simulado no viaja a la ESP32: se aplica en la app
+            self.texto_topico_umbral.value = "Collar simulado: el umbral se aplica dentro de la aplicación"
+        else:
+            self.texto_topico_umbral.value = self._texto_topico(config.topico_vaca(vaca["id"], "config/umbral"))
         if vaca["id"] != self.id_vaca:
             # Cambió la vaca: el campo muestra el umbral de ESA vaca
             self.id_vaca = vaca["id"]
@@ -485,7 +494,7 @@ class VistaControl(VistaBase):
 
         estado = "estable" if d["estable"] else "en movimiento"
         kg = d["kg"] if abs(d["kg"]) >= 0.005 else 0.0     # Evita mostrar "-0.00"
-        self.texto_lectura.value = f"Lectura: {kg:.2f} kg  →  {d['litros']:.2f} L"
+        self.texto_lectura.value = f"Lectura: {kg:.2f} kg = {d['litros']:.2f} L"
         objetivo = "" if esp32 else f" · objetivo {d['carga_objetivo']:.1f} kg"
         self.texto_estabilidad.value = f"Peso {estado}{objetivo}"
 

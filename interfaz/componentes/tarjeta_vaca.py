@@ -67,12 +67,18 @@ class TarjetaVaca:
             ft.Text(titulo, size=11, color=config.TEXTO_SEC), texto_valor,
         ])
 
-    def actualizar(self, v, seleccionada, puede_quitar):
-        """v: resumen de la vaca (Vaca.resumen()) que llega en datos["vacas"]."""
+    def actualizar(self, v, seleccionada, puede_quitar, modo_esp32=False):
+        """v: resumen de la vaca (Vaca.resumen()) que llega en datos["vacas"].
+
+        modo_esp32: en ese modo se aclara qué vacas tienen collar simulado.
+        """
         color = config.COLOR_ESTADO[v["estado"]]
         self.punto.bgcolor = color
         self.texto_nombre.value = v["nombre"]
-        collar = " · ESP32 (Wokwi)" if v["remota"] else ""
+        if v["remota"]:
+            collar = " · ESP32 (Wokwi)"
+        else:
+            collar = " · collar simulado" if modo_esp32 else ""
         self.texto_estado.value = f"#{v['id']} · {config.NOMBRE_ESTADO[v['estado']]}{collar}"
         self.texto_estado.color = color
 

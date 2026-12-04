@@ -8,7 +8,7 @@
 # Se evitan los pines 34-39 (solo entrada) y los pines de arranque
 # (0, 2, 12, 15), que pueden impedir que la placa inicie.
 # ---------------------------------------------------------------
-PIN_I2C_SDA = 21        # MPU6050 (y OLED opcional) comparten el bus I2C
+PIN_I2C_SDA = 21        # Bus I2C del MPU6050
 PIN_I2C_SCL = 22
 
 PIN_HX711_DT = 4        # Datos de la balanza
@@ -38,8 +38,11 @@ BUZZER_INTERVALO_MS = 300           # Sonido intermitente: 300 ms on / 300 ms of
 # ACTIVIDAD (detección de posible celo)
 # ---------------------------------------------------------------
 INTERVALO_LECTURA_MPU_MS = 100      # Leer el acelerómetro cada 100 ms (10 Hz)
-VENTANA_ACTIVIDAD_MS = 10000        # Sumar actividad durante 10 s
-VENTANAS_CALIBRACION = 3            # Ventanas iniciales para calcular lo "normal"
+# Ventana de 5 s: el estado responde rápido en la demostración con Wokwi.
+# En un collar en el campo convendría una ventana más larga (menos sensible
+# a sustos). Debe ser igual a VENTANA_ACTIVIDAD_S de interfaz/config.py.
+VENTANA_ACTIVIDAD_MS = 5000         # Promediar la actividad durante 5 s
+VENTANAS_CALIBRACION = 3            # Ventanas iniciales para calcular lo "normal" (15 s)
 ALFA_LINEA_BASE = 0.1               # Qué tan rápido se adapta la línea base (0-1)
 LINEA_BASE_MINIMA = 0.02            # g. Evita dividir por cero si la vaca está totalmente quieta
 
@@ -55,6 +58,7 @@ DENSIDAD_LECHE = 1.03               # kg por litro
 FACTOR_CALIBRACION = 420.0          # Lecturas crudas por kg (se ajusta al calibrar)
 MUESTRAS_ESTABILIDAD = 5            # Lecturas que se comparan
 TOLERANCIA_ESTABLE_KG = 0.02        # Estable si varían menos de 20 g
+LITROS_MINIMOS_ORDENO = 0.05        # Con menos, el balde se considera vacío
 
 # ---------------------------------------------------------------
 # BOTÓN
@@ -77,6 +81,7 @@ MQTT_PING_MS = 30000                # Ping para mantener viva la conexión
 MQTT_REINTENTO_MS = 15000           # Si se cae la conexión, reintentar cada 15 s
 WIFI_TIMEOUT_MS = 10000             # Tiempo máximo esperando el WiFi
 INTERVALO_PUBLICACION_MS = 2000     # Cada cuánto se envía el peso (cambiable por MQTT)
+INTERVALO_MINIMO_MS = 500           # Mínimo aceptado por MQTT: más seguido saturaría el broker
 INTERVALO_MOVIMIENTO_MS = 1000      # Cada cuánto se envían las muestras del acelerómetro
 
 # Prefijo único para no mezclarse con otros usuarios del broker público

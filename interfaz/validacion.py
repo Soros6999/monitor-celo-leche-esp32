@@ -13,11 +13,15 @@ import re
 PATRON_NOMBRE = re.compile(r"^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9 -]+$")
 
 
-def validar_decimal(texto, minimo, maximo, nombre="El valor", incluir_minimo=True):
+def validar_decimal(texto, minimo, maximo, nombre="El valor", incluir_minimo=True, decimales=None):
     """Valida un número decimal dentro de un rango.
 
     Acepta coma o punto como separador decimal ("1,8" o "1.8"),
     porque en Colombia se escribe con coma.
+
+    decimales: si el valor se va a enviar redondeado, se redondea ANTES de
+    revisar el rango. Si no, 1.504 pasaría como «mayor que 1.5» y se
+    enviaría como 1.50, que sí se rechaza.
     """
     texto = (texto or "").strip().replace(",", ".")
     if texto == "":
@@ -28,6 +32,8 @@ def validar_decimal(texto, minimo, maximo, nombre="El valor", incluir_minimo=Tru
         return None, "Escriba solo números, por ejemplo 1.8"
     if valor != valor or valor in (float("inf"), float("-inf")):   # NaN o infinito
         return None, "Escriba un número válido"
+    if decimales is not None:
+        valor = round(valor, decimales)
     if incluir_minimo and valor < minimo:
         return None, f"Debe ser como mínimo {minimo:g}"
     if not incluir_minimo and valor <= minimo:

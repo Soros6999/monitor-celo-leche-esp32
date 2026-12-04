@@ -11,6 +11,7 @@
 #     - avanzar():          primero procesa los mensajes que llegaron por MQTT;
 #     - ejecutar_comando(): los comandos de la ESP32 se PUBLICAN de verdad;
 #     - registrar_ordeno(): el botón de la interfaz le pide el registro a la ESP32;
+#     - responder_alerta() y posponer_alerta(): además callan el buzzer de la ESP32;
 #     - _publicar_peso():   no hace nada, el peso lo publica la ESP32.
 #   La vaca 01 se cambia por una VacaRemota y la balanza por una
 #   BalanzaRemota (modelo/remotos.py), que reciben los datos en vez de simularlos.
@@ -47,6 +48,7 @@ DESCRIPCION_COMANDO = {
 class SistemaMQTT(SimuladorSistema):
 
     ORIGEN = config.ORIGEN_ESP32
+    ARCHIVO_ORDENOS = config.ARCHIVO_ORDENOS
 
     def __init__(self, cliente=None):
         # El cliente se crea ANTES de super().__init__(), porque el simulador
@@ -60,13 +62,6 @@ class SistemaMQTT(SimuladorSistema):
         self.balanza = BalanzaRemota(config.DENSIDAD_LECHE, config.MUESTRAS_ESTABILIDAD,
                                      config.TOLERANCIA_ESTABLE_KG)
         self.conectado = False            # Estado de la ESP32 (lo dice su tópico de conexión)
-        self.eventos.clear()              # Los avisos de arranque del simulador no aplican
-        self.mensajes.clear()
-
-        self.registrar_evento(config.EVENTO_SISTEMA,
-                              "Modo ESP32: la vaca 01 y la balanza vienen de Wokwi; "
-                              "las demás vacas son simuladas")
-        self.registrar_evento(config.EVENTO_CONEXION, f"Conectando al broker {self.cliente.broker}...")
         self.cliente.conectar()
 
         # Qué hacer con cada tópico que llega (un diccionario en vez de una
@@ -79,6 +74,14 @@ class SistemaMQTT(SimuladorSistema):
             config.TOPICO_REGISTRO: self._al_recibir_ordeno,
             config.TOPICO_RESPUESTA: self._al_recibir_respuesta,
         }
+
+    def _arrancar(self):
+        """Sin datos de ejemplo: el historial empieza vacío y se llena con
+        los ordeños y episodios reales de la ESP32."""
+        self.registrar_evento(config.EVENTO_SISTEMA,
+                              "Modo ESP32: la vaca 01 y la balanza vienen de Wokwi; "
+                              "las demás vacas tienen collar simulado")
+        self.registrar_evento(config.EVENTO_CONEXION, f"Conectando al broker {self.cliente.broker}...")
 
     def _vaca_esp32(self):
         return self.buscar_vaca(config.VACA_ESP32)
@@ -107,9 +110,10 @@ class SistemaMQTT(SimuladorSistema):
             return
         try:
             manejador(json.loads(texto))
-        except (ValueError, KeyError, TypeError) as error:
+        except (ValueError, KeyError, TypeError, AttributeError) as error:
             # Un mensaje mal formado (o de otra persona en el broker público)
-            # no debe detener la interfaz: se informa y se sigue
+            # no debe detener la interfaz: se informa y se sigue.
+            # AttributeError: un JSON válido pero que no es un objeto, como [1, 2]
             corto = topico.replace(config.PREFIJO + "/", "")
             self.registrar_evento(config.EVENTO_SISTEMA, f"Mensaje ignorado en {corto}: {error}")
             return
@@ -146,14 +150,15 @@ class SistemaMQTT(SimuladorSistema):
             # Volvió a calibrar: se reinició (por ejemplo, se detuvo Wokwi)
             self.celos.cerrar(vaca.id, self.tiempo)
             self.registrar_evento(config.EVENTO_SISTEMA,
-                                  f"{vaca.etiqueta}: la ESP32 se reinició y vuelve a calibrar (30 s)")
+                                  f"{vaca.etiqueta}: la ESP32 se reinició y vuelve a calibrar "
+                                  f"({config.SEGUNDOS_CALIBRACION} s)")
 
     def _al_recibir_ordeno(self, datos):
         """Ordeño registrado en la ESP32 (pulsador o comando). Una sola
         balanza: queda a nombre de la vaca seleccionada en la interfaz."""
         vaca = self.vaca
         litros = round(float(datos["litros"]), 2)
-        self.registros.append({
+        self._agregar_registro({
             "ordeno": len(self.registros) + 1,
             "fecha": datetime.now(),
             "litros": litros,
@@ -212,9 +217,12 @@ class SistemaMQTT(SimuladorSistema):
             return validar_decimal(mensaje, config.UMBRAL_ACTIVIDAD_ALTA, config.UMBRAL_CELO_MAXIMO,
                                    "El umbral", incluir_minimo=False)[1]
         if topico == config.TOPICO_CFG_MUESTREO:
-            return None if mensaje.isdigit() and int(mensaje) >= 500 else "El intervalo mínimo es 500 ms"
+            if mensaje.isdigit() and int(mensaje) >= config.INTERVALO_MINIMO_MS:
+                return None
+            return f"El intervalo mínimo es {config.INTERVALO_MINIMO_MS} ms"
         if topico == config.TOPICO_CMD_CALIBRAR:
-            return validar_decimal(mensaje, 0.1, config.PESO_CALIBRACION_MAXIMO, "El peso")[1]
+            return validar_decimal(mensaje, config.PESO_CALIBRACION_MINIMO, config.PESO_CALIBRACION_MAXIMO,
+                                   "El peso")[1]
         if topico == config.TOPICO_CMD_BUZZER and mensaje not in ("silenciar", "activar"):
             return "El buzzer solo acepta silenciar o activar"
         return None
@@ -222,6 +230,26 @@ class SistemaMQTT(SimuladorSistema):
     def registrar_ordeno(self, origen="pulsador", vaca=None):
         """El botón de la interfaz «presiona» el pulsador de la ESP32."""
         return self._enviar_a_esp32(config.TOPICO_CMD_REGISTRAR, "1")
+
+    # ---------- Alertas: responderlas también calla el buzzer real ----------
+    def responder_alerta(self, respuesta, identificador=None):
+        super().responder_alerta(respuesta, identificador)
+        self._silenciar_buzzer_esp32(identificador)
+
+    def posponer_alerta(self, identificador=None):
+        super().posponer_alerta(identificador)
+        self._silenciar_buzzer_esp32(identificador)
+
+    def _silenciar_buzzer_esp32(self, identificador):
+        """El buzzer físico solo suena por la vaca de la ESP32. Si la alerta que
+        se respondió es de ella, se le pide a la ESP32 que lo calle; si no, el
+        ganadero creería que la atendió y el buzzer seguiría sonando."""
+        vaca = self.buscar_vaca(identificador) or self.vaca
+        if not vaca.remota:
+            return
+        ok, texto = self._enviar_a_esp32(config.TOPICO_CMD_BUZZER, "silenciar")
+        if not ok:
+            self.avisos.append((texto, False))
 
     # =============================================================
     # Lo que no aplica con una ESP32 real

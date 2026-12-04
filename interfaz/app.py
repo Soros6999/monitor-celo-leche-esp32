@@ -16,6 +16,7 @@ from modelo.simulador import SimuladorSistema
 from componentes.barra_estado import BarraEstado
 from componentes.alarma import BannerAlarma
 from componentes.escenario import FranjaEscenario
+from componentes.marca import icono_marca
 from vistas.rebano import VistaRebano
 from vistas.vaca import VistaVaca
 from vistas.leche import VistaLeche
@@ -28,7 +29,7 @@ class AplicacionMonitor:
 
     # Secciones del menú: (texto, ícono normal, ícono seleccionado)
     SECCIONES = [
-        ("Rebaño", ft.Icons.PETS_OUTLINED, ft.Icons.PETS),
+        ("Rebaño", ft.Icons.HOLIDAY_VILLAGE_OUTLINED, ft.Icons.HOLIDAY_VILLAGE),
         ("Vaca", ft.Icons.SENSORS_OUTLINED, ft.Icons.SENSORS),
         ("Leche", ft.Icons.WATER_DROP_OUTLINED, ft.Icons.WATER_DROP),
         ("Historial", ft.Icons.TABLE_CHART_OUTLINED, ft.Icons.TABLE_CHART),
@@ -95,7 +96,7 @@ class AplicacionMonitor:
     @staticmethod
     def configurar_ventana(page):
         """Estática: main.py la usa también para la pantalla de inicio."""
-        page.title = config.TITULO_APP
+        page.title = f"{config.TITULO_APP} · {config.SUBTITULO_APP}"
         page.theme_mode = ft.ThemeMode.DARK
         page.bgcolor = config.FONDO
         page.padding = 0
@@ -180,13 +181,13 @@ class AplicacionMonitor:
             titulo, icono, color, texto = "Datos de la ESP32 (Wokwi)", ft.Icons.SENSORS, config.ACENTO, \
                 self._texto_conexion_esp32()
         else:
-            titulo, icono, color = "Datos simulados", ft.Icons.SCIENCE, config.MORADO
+            titulo, icono, color = "Modo demostración", ft.Icons.SCIENCE, config.MORADO
             texto = ("Todo el rebaño es simulado: no se necesita internet ni Wokwi.\n\n"
                      "SimuladorSistema aplica la misma lógica del firmware (línea base, razón, "
                      "estabilidad de la balanza) y produce los mismos mensajes JSON en los "
                      "mismos tópicos MQTT.\n\n"
-                     "Para usar la ESP32 de Wokwi, cierre la aplicación y elija «ESP32 (Wokwi)» "
-                     "al abrirla.")
+                     "Para usar la ESP32 de Wokwi, cierre la aplicación y elija "
+                     "«Collar y balanza (ESP32)» al abrirla.")
         self.page.show_dialog(ft.AlertDialog(
             icon=ft.Icon(icono, color=color, size=36),
             title=ft.Text(titulo),
@@ -202,7 +203,8 @@ class AplicacionMonitor:
             f"{'conectado' if broker['conectado'] else 'sin conexión (reintentando)'}\n"
             f"ESP32: {'conectada' if d['conectado'] else 'desconectada'}\n"
             f"ID de esta interfaz: {broker['cliente_id']}\n\n"
-            "La vaca 01 y la balanza vienen de la ESP32 de Wokwi; las demás vacas son simuladas.\n\n"
+            "La vaca 01 y la balanza vienen de la ESP32 de Wokwi; las demás vacas tienen "
+            "collar simulado.\n\n"
             "Si la ESP32 aparece desconectada: abra el proyecto en Wokwi, presione el botón verde «Start» "
             "y espere a que el monitor serial diga «MQTT: conectado» (unos 10 a 20 s)."
         )
@@ -240,7 +242,7 @@ class AplicacionMonitor:
     def notificar(self, texto, ok=True):
         """Mensaje breve en la parte inferior (SnackBar)."""
         self.page.show_dialog(ft.SnackBar(
-            content=ft.Text(texto, color="#FFFFFF"),
+            content=ft.Text(texto, color=config.BLANCO),
             bgcolor=config.VERDE if ok else config.ROJO,
             duration=3000,
         ))
@@ -253,8 +255,8 @@ class AplicacionMonitor:
                 horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                 spacing=4,
                 controls=[
-                    ft.Icon(ft.Icons.AGRICULTURE, color=config.ACENTO, size=40),
-                    ft.Text(config.TITULO_APP, size=14, weight=ft.FontWeight.BOLD,
+                    icono_marca(56),
+                    ft.Text(config.TITULO_APP, size=22, weight=ft.FontWeight.BOLD,
                             color=config.TEXTO, text_align=ft.TextAlign.CENTER),
                     ft.Text(config.SUBTITULO_APP, size=11, color=config.TEXTO_SEC),
                 ],

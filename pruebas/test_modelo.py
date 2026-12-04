@@ -18,8 +18,9 @@ def crear_monitor():
 
 
 def pasar_ventanas(monitor, movimiento_g, cantidad):
-    """Simula 'cantidad' ventanas de 10 s con un movimiento constante."""
-    for _ in range(cantidad * 100):
+    """Simula 'cantidad' ventanas completas con un movimiento constante."""
+    muestras_por_ventana = round(config.VENTANA_ACTIVIDAD_S / config.INTERVALO_MUESTRA_S)
+    for _ in range(cantidad * muestras_por_ventana):
         monitor.agregar_muestra(0.0, 0.0, 1.0 + movimiento_g)
         monitor.avanzar(config.INTERVALO_MUESTRA_S)
 
@@ -109,3 +110,33 @@ def test_comando_sin_conexion_se_rechaza():
     s = SimuladorSistema()
     s.cambiar_conexion(False)
     assert not s.ejecutar_comando(config.TOPICO_CMD_TARA, "1")[0]
+
+
+# ---------- Componentes ----------
+def test_medidor_con_umbral_alto_no_queda_con_zonas_negativas():
+    from componentes.medidor import MedidorRazon
+    medidor = MedidorRazon()
+    medidor.actualizar(2.0, config.UMBRAL_ACTIVIDAD_ALTA, config.UMBRAL_CELO_MAXIMO)
+    assert medidor.zona_roja.expand > 0 and medidor.relleno_der.expand > 0
+
+
+def test_validar_decimal_revisa_el_valor_ya_redondeado():
+    """1.504 se enviaría como 1.50, que no es mayor que 1.5."""
+    assert validar_decimal("1.504", 1.5, 5, incluir_minimo=False)[1] is None
+    assert validar_decimal("1.504", 1.5, 5, incluir_minimo=False, decimales=2)[1]
+    assert validar_decimal("1.506", 1.5, 5, incluir_minimo=False, decimales=2) == (1.51, None)
+
+
+def test_una_vaca_inquieta_no_da_falsas_alarmas_de_celo():
+    """Inquieta debe quedarse en Actividad alta, aun con la ventana corta de 5 s."""
+    for semilla in range(5):
+        random.seed(semilla)
+        s = SimuladorSistema()
+        s.avanzar(config.SEGUNDOS_CALIBRACION + 5)
+        s.fijar_comportamiento("inquieta")
+        estados = set()
+        for _ in range(600):                          # 5 minutos
+            s.avanzar(0.5)
+            estados.add(s.vaca.monitor.estado)
+        assert config.ESTADO_CELO not in estados
+        assert config.ESTADO_ALTA in estados
