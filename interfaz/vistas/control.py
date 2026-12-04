@@ -222,7 +222,7 @@ class VistaControl(VistaBase):
             "Espere a que diga «estable» y presione el pulsador de Wokwi o el botón de abajo.",
         ])
         tarjeta = self.tarjeta(ft.Column(spacing=14, controls=[
-            self._titulo_tarjeta("Balanza (celda de carga + HX711)", ft.Icons.SCALE),
+            self.titulo_tarjeta("Balanza (celda de carga + HX711)", ft.Icons.SCALE),
             self.aviso_balanza_wokwi,
             self.panel_carga,
             self.texto_lectura,
@@ -239,7 +239,7 @@ class VistaControl(VistaBase):
         texto_topico = texto_topico or ft.Text(size=11, color=config.MORADO, selectable=True)
         texto_topico.value = self._texto_topico(topico)
         tarjeta = self.tarjeta(ft.Column(spacing=12, controls=[
-            self._titulo_tarjeta(titulo, icono),
+            self.titulo_tarjeta(titulo, icono),
             *contenido,
             texto_topico,
         ]), padding=16)
@@ -310,12 +310,6 @@ class VistaControl(VistaBase):
             ft.Text("Silencia la alarma del episodio actual. Vuelve a sonar en el siguiente.",
                     size=12, color=config.TEXTO_SEC),
             self.interruptor_buzzer,
-        ])
-
-    def _titulo_tarjeta(self, texto, icono):
-        return ft.Row(spacing=8, controls=[
-            ft.Icon(icono, size=18, color=config.ACENTO),
-            ft.Text(texto, size=15, weight=ft.FontWeight.W_600, color=config.TEXTO, expand=True),
         ])
 
     # =============================================================

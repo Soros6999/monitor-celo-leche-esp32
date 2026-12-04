@@ -1,7 +1,8 @@
 # vistas/base.py
 # Clase base de todas las pantallas.
 #
-# Cada pantalla (Monitoreo, Control, Historial, Eventos) HEREDA de VistaBase:
+# Las seis pantallas del menú (Rebaño, Vaca, Leche, Historial, Eventos y
+# Control) HEREDAN de VistaBase:
 #   - VistaBase arma lo que todas tienen en común: el encabezado con título,
 #     subtítulo e ícono, y una columna con desplazamiento.
 #   - Cada subclase sobrescribe construir() para agregar su propio contenido
