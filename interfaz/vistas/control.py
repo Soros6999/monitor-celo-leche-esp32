@@ -123,7 +123,7 @@ class VistaControl(VistaBase):
             self.deslizador_movimiento,
             ft.Row(spacing=6, controls=[
                 ft.Icon(ft.Icons.INFO_OUTLINE, size=14, color=config.TEXTO_SEC),
-                ft.Text("El estado se evalúa al cerrar cada ventana de 10 s: "
+                ft.Text(f"El estado se evalúa al cerrar cada ventana de {config.VENTANA_ACTIVIDAD_S} s: "
                         "un cambio se ve en la siguiente evaluación.",
                         size=12, color=config.TEXTO_SEC, expand=True),
             ]),
@@ -140,7 +140,7 @@ class VistaControl(VistaBase):
             self._subtitulo("Realismo"),
             self.interruptor_espontaneos,
             self.boton_susto,
-            ft.Text("Un pico corto sube como mucho a amarillo: la ventana de 10 s lo promedia "
+            ft.Text(f"Un pico corto sube como mucho a amarillo: la ventana de {config.VENTANA_ACTIVIDAD_S} s lo promedia "
                     "y no da una falsa alarma de celo.", size=12, color=config.TEXTO_SEC),
         ])
 
@@ -175,9 +175,9 @@ class VistaControl(VistaBase):
         self.aviso_vaca_wokwi = self._aviso_wokwi([
             "En Wokwi, haga clic sobre el sensor MPU6050 (el acelerómetro).",
             "Suba «Acceleration X»: con 0.26 g pasa a Actividad alta y con 0.5 g a Posible celo.",
-            "El estado cambia cuando la ESP32 cierra la ventana de 10 s; "
+            f"El estado cambia cuando la ESP32 cierra la ventana de {config.VENTANA_ACTIVIDAD_S} s; "
             "la gráfica de movimiento cambia cada segundo.",
-            "Al iniciar, deje el sensor quieto 30 s: la ESP32 aprende lo normal.",
+            f"Al iniciar, deje el sensor quieto {config.SEGUNDOS_CALIBRACION} s: la ESP32 aprende lo normal.",
         ])
         self.separador_1 = ft.Divider(height=1, color=config.BORDE)
         self.separador_2 = ft.Divider(height=1, color=config.BORDE)
@@ -343,7 +343,7 @@ class VistaControl(VistaBase):
         self.al_cambiar()
 
     def _provocar_susto(self, e):
-        self.simulador.provocar_pico(duracion=1.5, intensidad=0.28)
+        self.simulador.provocar_pico(config.DURACION_SUSTO_S, config.INTENSIDAD_SUSTO_G)
         self.simulador.registrar_evento(config.EVENTO_SISTEMA, "Simulación: la vaca se asusta y corre un momento")
         self.notificar("Susto provocado: observe la gráfica de movimiento instantáneo en la pantalla Vaca")
         self.al_cambiar()

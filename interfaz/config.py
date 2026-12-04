@@ -87,17 +87,21 @@ FACTOR_INDIVIDUAL = (0.85, 1.20)
 
 # Movimientos espontáneos (realismo): picos cortos como un susto o un empujón.
 # Se dimensionaron para que suban como máximo a ACTIVIDAD ALTA y no disparen
-# una falsa alarma de celo: la ventana de 10 s los promedia.
+# una falsa alarma de celo: la ventana los promedia. Su duración va en
+# proporción a la ventana (hasta 15 % de ella): con la ventana de 5 s, un pico
+# de 1.5 s pesaría el doble que con la de 10 s y daría falsas alarmas.
 PROBABILIDAD_PICO = 0.004         # Por cada muestra de 100 ms (≈ un pico cada 25 s)
-DURACION_PICO_S = (0.5, 1.5)
+DURACION_PICO_S = (0.25, 0.75)
 INTENSIDAD_PICO_G = (0.22, 0.30)
+DURACION_SUSTO_S = 0.75           # Botón «Provocar un susto» y escenario
+INTENSIDAD_SUSTO_G = 0.28
 VARIACION_LENTA = 0.08            # ±8 % de variación lenta del movimiento
 
 # Escenario de demostración: se ejecuta UNA vez, fase por fase.
 # (nombre, comportamiento, duración en segundos simulados, descripción)
 ESCENARIO = [
     ("Calibración y reposo", "reposo", 60,
-     "El sistema aprende lo normal (30 s). A los 45 s la vaca se asusta: sube a amarillo, sin falsa alarma"),
+     "El sistema aprende lo normal. A los 45 s la vaca se asusta: sube a amarillo, sin falsa alarma"),
     ("Inquieta", "inquieta", 40, "La vaca se mueve más: debería pasar a Actividad alta"),
     ("Posible celo", "celo", 60, "Movimiento muy alto: alarma de posible celo"),
     ("Recuperación", "reposo", 50, "Vuelve la calma: el estado regresa a Normal"),
@@ -107,8 +111,12 @@ ESCENARIO = [
 # LÓGICA DE ACTIVIDAD (mismos valores que firmware/config.py)
 # ---------------------------------------------------------------
 INTERVALO_MUESTRA_S = 0.1         # El MPU6050 se lee cada 100 ms
-VENTANA_ACTIVIDAD_S = 10          # Ventana de 10 s
-VENTANAS_CALIBRACION = 3          # 30 s de calibración
+# Ventana de 5 s: el estado responde rápido en la demostración con Wokwi.
+# En un collar en el campo convendría una ventana más larga (menos sensible
+# a sustos); es solo este número aquí y en firmware/config.py.
+VENTANA_ACTIVIDAD_S = 5
+VENTANAS_CALIBRACION = 3
+SEGUNDOS_CALIBRACION = VENTANA_ACTIVIDAD_S * VENTANAS_CALIBRACION   # 15 s
 ALFA_LINEA_BASE = 0.1
 LINEA_BASE_MINIMA = 0.02          # g
 UMBRAL_ACTIVIDAD_ALTA = 1.5
@@ -118,7 +126,7 @@ UMBRAL_CELO_MAXIMO = 5.0          # Límite superior aceptado al validar
 # debajo del umbral. Evita que el estado salte de un lado a otro cuando la
 # razón está justo en el límite (p. ej. entra a ALTA con 1.5, sale con 1.3).
 MARGEN_HISTERESIS = 0.2
-VENTANAS_EN_GRAFICA = 30          # Ventanas que se dibujan (5 minutos)
+VENTANAS_EN_GRAFICA = 60          # Ventanas que se dibujan (60 × 5 s = 5 minutos)
 MUESTRAS_EN_GRAFICA = 100         # Muestras instantáneas que se dibujan (10 s)
 LECTURAS_EN_GRAFICA = 60          # Lecturas de la balanza que se dibujan (6 s)
 

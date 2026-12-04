@@ -3,7 +3,7 @@
 # Bucle principal NO bloqueante: cada tarea se ejecuta cuando le toca.
 #   Tarea 1: leer el MPU6050 cada 100 ms.
 #   Tarea 2: leer la balanza cuando el HX711 tenga un dato listo.
-#   Tarea 3: cada 10 s, evaluar la actividad, actualizar LEDs/buzzer y publicar.
+#   Tarea 3: al cerrar cada ventana (5 s), evaluar la actividad, actualizar LEDs/buzzer y publicar.
 #   Tarea 4: cada 2 s (ajustable por MQTT), publicar el peso de la leche.
 #   Tarea 5: si se presiona el botón (o llega cmd/registrar), registrar el ordeño y publicarlo.
 #   Tarea 6: revisar comandos MQTT (y responder cada uno) y reconectar si hace falta.
@@ -223,7 +223,7 @@ while True:
     buzzer.actualizar()
 
     # Tarea 8: movimiento en vivo. Sin esto la interfaz no ve nada durante
-    # los 30 s de calibración y solo se entera de un cambio cada 10 s.
+    # los 15 s de calibración y solo se entera de un cambio cada 5 s.
     if time.ticks_diff(ahora, ultima_publicacion_movimiento) >= config.INTERVALO_MOVIMIENTO_MS:
         ultima_publicacion_movimiento = ahora
         mqtt.publicar(config.TOPICO_MOVIMIENTO, {

@@ -120,7 +120,7 @@ class SimuladorSistema:
         self.vacas.append(vaca)
         self.registrar_evento(config.EVENTO_SISTEMA,
                               f"{vaca.etiqueta} registrada en el rebaño: calibrando su línea base")
-        return True, f"{vaca.etiqueta} registrada. Su collar aprende lo normal en 30 s"
+        return True, f"{vaca.etiqueta} registrada. Su collar aprende lo normal en {config.SEGUNDOS_CALIBRACION} s"
 
     def quitar_vaca(self, identificador):
         """Saca una vaca del rebaño. Sus ordeños se conservan en el historial."""
@@ -298,7 +298,7 @@ class SimuladorSistema:
         t = self.tiempo_escenario
         # A los 45 s la vaca se asusta: un pico corto que NO debe dar alarma
         if 45 <= t < 45 + dt * 1.5 and self.fase == 0:
-            self.vaca_escenario.provocar_pico(duracion=1.5, intensidad=0.28)
+            self.vaca_escenario.provocar_pico(config.DURACION_SUSTO_S, config.INTENSIDAD_SUSTO_G)
             self.registrar_evento(config.EVENTO_SISTEMA, "Escenario: la vaca se asusta y corre un momento")
         # Un ordeño durante la primera fase, para mostrar la balanza
         if 15 <= t < 45:

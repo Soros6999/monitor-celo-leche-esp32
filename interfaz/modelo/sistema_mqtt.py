@@ -147,7 +147,8 @@ class SistemaMQTT(SimuladorSistema):
             # Volvió a calibrar: se reinició (por ejemplo, se detuvo Wokwi)
             self.celos.cerrar(vaca.id, self.tiempo)
             self.registrar_evento(config.EVENTO_SISTEMA,
-                                  f"{vaca.etiqueta}: la ESP32 se reinició y vuelve a calibrar (30 s)")
+                                  f"{vaca.etiqueta}: la ESP32 se reinició y vuelve a calibrar "
+                                  f"({config.SEGUNDOS_CALIBRACION} s)")
 
     def _al_recibir_ordeno(self, datos):
         """Ordeño registrado en la ESP32 (pulsador o comando). Una sola

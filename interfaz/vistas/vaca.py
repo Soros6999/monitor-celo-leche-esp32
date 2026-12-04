@@ -97,8 +97,10 @@ class VistaVaca(VistaBase):
             ],
             alto=240, decimales=3, puntos_visibles=True,
         )
+        minutos = config.VENTANAS_EN_GRAFICA * config.VENTANA_ACTIVIDAD_S / 60
         tarjeta = self.tarjeta(ft.Column(spacing=12, controls=[
-            self.titulo_tarjeta("Actividad por ventana de 10 s (últimos 5 min)", ft.Icons.SHOW_CHART),
+            self.titulo_tarjeta(f"Actividad por ventana de {config.VENTANA_ACTIVIDAD_S} s "
+                                f"(últimos {minutos:g} min)", ft.Icons.SHOW_CHART),
             self.grafica_actividad.control,
         ]))
         tarjeta.col = ANCHO_GRANDE

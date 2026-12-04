@@ -38,8 +38,11 @@ BUZZER_INTERVALO_MS = 300           # Sonido intermitente: 300 ms on / 300 ms of
 # ACTIVIDAD (detección de posible celo)
 # ---------------------------------------------------------------
 INTERVALO_LECTURA_MPU_MS = 100      # Leer el acelerómetro cada 100 ms (10 Hz)
-VENTANA_ACTIVIDAD_MS = 10000        # Sumar actividad durante 10 s
-VENTANAS_CALIBRACION = 3            # Ventanas iniciales para calcular lo "normal"
+# Ventana de 5 s: el estado responde rápido en la demostración con Wokwi.
+# En un collar en el campo convendría una ventana más larga (menos sensible
+# a sustos). Debe ser igual a VENTANA_ACTIVIDAD_S de interfaz/config.py.
+VENTANA_ACTIVIDAD_MS = 5000         # Promediar la actividad durante 5 s
+VENTANAS_CALIBRACION = 3            # Ventanas iniciales para calcular lo "normal" (15 s)
 ALFA_LINEA_BASE = 0.1               # Qué tan rápido se adapta la línea base (0-1)
 LINEA_BASE_MINIMA = 0.02            # g. Evita dividir por cero si la vaca está totalmente quieta
 

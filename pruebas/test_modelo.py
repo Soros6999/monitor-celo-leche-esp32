@@ -18,8 +18,9 @@ def crear_monitor():
 
 
 def pasar_ventanas(monitor, movimiento_g, cantidad):
-    """Simula 'cantidad' ventanas de 10 s con un movimiento constante."""
-    for _ in range(cantidad * 100):
+    """Simula 'cantidad' ventanas completas con un movimiento constante."""
+    muestras_por_ventana = round(config.VENTANA_ACTIVIDAD_S / config.INTERVALO_MUESTRA_S)
+    for _ in range(cantidad * muestras_por_ventana):
         monitor.agregar_muestra(0.0, 0.0, 1.0 + movimiento_g)
         monitor.avanzar(config.INTERVALO_MUESTRA_S)
 

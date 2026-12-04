@@ -58,7 +58,8 @@ class VistaRebano(VistaBase):
         return self.tarjeta(ft.Column(spacing=12, controls=[
             self.titulo_tarjeta("Registrar una vaca", ft.Icons.ADD_CIRCLE_OUTLINE),
             ft.Text("Cada vaca lleva su propio collar: al registrarla, el collar aprende su "
-                    "actividad normal en 30 s y publica en su propio tópico (…/celo/vaca02/…).",
+                    f"actividad normal en {config.SEGUNDOS_CALIBRACION} s y publica en su propio "
+                    "tópico (…/celo/vaca02/…).",
                     size=12, color=config.TEXTO_SEC),
             ft.Row(spacing=12, vertical_alignment=ft.CrossAxisAlignment.START,
                    controls=[self.campo_nombre, self.boton_registrar]),

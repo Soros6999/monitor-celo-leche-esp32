@@ -7,7 +7,7 @@
 #
 #   1. Magnitud: |a| = raíz(ax² + ay² + az²)  -> en reposo vale 1 g.
 #   2. Movimiento de una muestra = | |a| - 1 g |.
-#   3. Actividad = PROMEDIO del movimiento en una ventana de 10 s.
+#   3. Actividad = PROMEDIO del movimiento en una ventana (config.VENTANA_ACTIVIDAD_S).
 #   4. Línea base = actividad normal (3 ventanas de calibración y luego
 #      promedio móvil exponencial, solo en estado NORMAL).
 #   5. Razón = actividad / línea base  -> decide el estado, con histéresis.
