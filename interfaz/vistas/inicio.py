@@ -27,7 +27,10 @@ class PantallaInicio:
                 horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=[
                     ft.Icon(ft.Icons.AGRICULTURE, color=config.ACENTO, size=56),
-                    ft.Text(config.TITULO_APP, size=28, weight=ft.FontWeight.BOLD, color=config.TEXTO),
+                    ft.Column(spacing=2, horizontal_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+                        ft.Text(config.TITULO_APP, size=34, weight=ft.FontWeight.BOLD, color=config.TEXTO),
+                        ft.Text(config.SUBTITULO_APP, size=16, color=config.ACENTO),
+                    ]),
                     ft.Text("¿Cómo quiere empezar?", size=15, color=config.TEXTO_SEC),
                     ft.ResponsiveRow(
                         spacing=16, run_spacing=16, width=880,

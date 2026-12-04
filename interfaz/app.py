@@ -95,7 +95,7 @@ class AplicacionMonitor:
     @staticmethod
     def configurar_ventana(page):
         """Estática: main.py la usa también para la pantalla de inicio."""
-        page.title = config.TITULO_APP
+        page.title = f"{config.TITULO_APP} · {config.SUBTITULO_APP}"
         page.theme_mode = ft.ThemeMode.DARK
         page.bgcolor = config.FONDO
         page.padding = 0
@@ -255,7 +255,7 @@ class AplicacionMonitor:
                 spacing=4,
                 controls=[
                     ft.Icon(ft.Icons.AGRICULTURE, color=config.ACENTO, size=40),
-                    ft.Text(config.TITULO_APP, size=14, weight=ft.FontWeight.BOLD,
+                    ft.Text(config.TITULO_APP, size=22, weight=ft.FontWeight.BOLD,
                             color=config.TEXTO, text_align=ft.TextAlign.CENTER),
                     ft.Text(config.SUBTITULO_APP, size=11, color=config.TEXTO_SEC),
                 ],
