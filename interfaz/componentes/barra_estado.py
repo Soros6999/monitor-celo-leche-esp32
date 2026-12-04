@@ -3,7 +3,7 @@
 #
 #   - Selector de la vaca activa (componente SelectorVaca).
 #   - Chips que se pueden pulsar (tienen borde e ícono de mano):
-#       "Datos simulados" / "ESP32 · Wokwi" -> explica de dónde vienen los datos.
+#       "Modo demostración" / "ESP32 · Wokwi" -> explica de dónde vienen los datos.
 #       "ESP32 conectada" -> en Simulación, simula una caída de la conexión;
 #                            con la ESP32 real, muestra los detalles del broker.
 #   - Chips solo informativos (sin borde): modo de la simulación y reloj.
@@ -21,11 +21,11 @@ class BarraEstado:
 
     def __init__(self, al_ver_origen, al_cambiar_conexion, al_elegir_vaca):
         self.selector_vaca = SelectorVaca(al_elegir_vaca)
-        self.chip_origen = Chip("Datos simulados", config.MORADO, ft.Icons.SCIENCE,
+        self.chip_origen = Chip("Modo demostración", config.MORADO, ft.Icons.SCIENCE,
                                 al_ver_origen, "¿De dónde vienen los datos?")
         self.chip_conexion = Chip("ESP32 conectada", config.VERDE, None,
                                   al_cambiar_conexion, "Clic: simular que se cae o vuelve la conexión")
-        self.chip_modo = Chip("Simulación manual", config.TEXTO_SEC, ft.Icons.TUNE)
+        self.chip_modo = Chip("Demostración: manual", config.TEXTO_SEC, ft.Icons.TUNE)
         self.chip_reloj = Chip("Reloj ×1", config.AMARILLO, ft.Icons.FAST_FORWARD)
         self.texto_marcha = ft.Text("", size=12, color=config.TEXTO_SEC)
         self.texto_hora = ft.Text("", size=13, color=config.TEXTO, weight=ft.FontWeight.W_600)
@@ -59,13 +59,13 @@ class BarraEstado:
             self.chip_origen.actualizar("ESP32 · Wokwi", config.ACENTO)
             self.chip_conexion.control.tooltip = "Clic: ver los detalles de la conexión"
             self.chip_modo.icono.icon = ft.Icons.MERGE_TYPE
-            self.chip_modo.actualizar("Híbrido: vaca 01 real", config.ACENTO)
+            self.chip_modo.actualizar("Collar real: vaca 01", config.ACENTO)
         elif d["modo"] == config.MODO_ESCENARIO:
             self.chip_modo.icono.icon = ft.Icons.SMART_DISPLAY
-            self.chip_modo.actualizar("Simulación: escenario", config.ACENTO)
+            self.chip_modo.actualizar("Demostración: escenario", config.ACENTO)
         else:
             self.chip_modo.icono.icon = ft.Icons.TUNE
-            self.chip_modo.actualizar("Simulación: manual", config.TEXTO_SEC)
+            self.chip_modo.actualizar("Demostración: manual", config.TEXTO_SEC)
 
         # El reloj solo se muestra cuando está acelerado, para que no pase inadvertido
         self.chip_reloj.control.visible = d["velocidad"] != 1

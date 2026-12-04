@@ -180,13 +180,13 @@ class AplicacionMonitor:
             titulo, icono, color, texto = "Datos de la ESP32 (Wokwi)", ft.Icons.SENSORS, config.ACENTO, \
                 self._texto_conexion_esp32()
         else:
-            titulo, icono, color = "Datos simulados", ft.Icons.SCIENCE, config.MORADO
+            titulo, icono, color = "Modo demostración", ft.Icons.SCIENCE, config.MORADO
             texto = ("Todo el rebaño es simulado: no se necesita internet ni Wokwi.\n\n"
                      "SimuladorSistema aplica la misma lógica del firmware (línea base, razón, "
                      "estabilidad de la balanza) y produce los mismos mensajes JSON en los "
                      "mismos tópicos MQTT.\n\n"
-                     "Para usar la ESP32 de Wokwi, cierre la aplicación y elija «ESP32 (Wokwi)» "
-                     "al abrirla.")
+                     "Para usar la ESP32 de Wokwi, cierre la aplicación y elija "
+                     "«Collar y balanza (ESP32)» al abrirla.")
         self.page.show_dialog(ft.AlertDialog(
             icon=ft.Icon(icono, color=color, size=36),
             title=ft.Text(titulo),
@@ -202,7 +202,8 @@ class AplicacionMonitor:
             f"{'conectado' if broker['conectado'] else 'sin conexión (reintentando)'}\n"
             f"ESP32: {'conectada' if d['conectado'] else 'desconectada'}\n"
             f"ID de esta interfaz: {broker['cliente_id']}\n\n"
-            "La vaca 01 y la balanza vienen de la ESP32 de Wokwi; las demás vacas son simuladas.\n\n"
+            "La vaca 01 y la balanza vienen de la ESP32 de Wokwi; las demás vacas tienen "
+            "collar simulado.\n\n"
             "Si la ESP32 aparece desconectada: abra el proyecto en Wokwi, presione el botón verde «Start» "
             "y espere a que el monitor serial diga «MQTT: conectado» (unos 10 a 20 s)."
         )

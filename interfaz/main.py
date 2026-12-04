@@ -4,7 +4,7 @@
 # Ejecutar desde la raíz del repositorio:
 #     .\.venv\Scripts\python.exe interfaz\main.py               (pregunta el modo)
 #     .\.venv\Scripts\python.exe interfaz\main.py --esp32       (directo a la ESP32)
-#     .\.venv\Scripts\python.exe interfaz\main.py --simulacion  (directo a la simulación)
+#     .\.venv\Scripts\python.exe interfaz\main.py --simulacion  (directo al modo demostración)
 #
 # Aquí solo se decide DE DÓNDE vienen los datos (simulador o ESP32) y se crea
 # la aplicación con esa fuente. Las pantallas no saben cuál de las dos es.
@@ -22,7 +22,7 @@ ARGUMENTOS = {"--esp32": config.ORIGEN_ESP32, "--simulacion": config.ORIGEN_SIMU
 def crear_fuente(origen):
     """Devuelve el objeto que entrega los datos a las pantallas.
 
-    Los import van aquí adentro para que el modo Simulación funcione aunque
+    Los import van aquí adentro para que el modo demostración funcione aunque
     paho-mqtt no esté instalado.
     """
     if origen == config.ORIGEN_ESP32:
