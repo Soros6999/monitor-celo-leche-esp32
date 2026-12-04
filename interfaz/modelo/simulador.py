@@ -83,9 +83,18 @@ class SimuladorSistema:
         self.celos = RegistroCelos()      # Historial del celo: un registro por episodio
         self.avisos = []                  # (texto, ok) que la interfaz debe mostrar una vez
 
+        self._arrancar()
+
+    def _arrancar(self):
+        """Datos y eventos con que empieza la aplicación.
+
+        En modo demostración se cargan ordeños y episodios de ejemplo para que
+        el historial no arranque vacío. SistemaMQTT lo sobrescribe: con la
+        ESP32 real los datos de ejemplo se verían inventados.
+        """
         self._cargar_ordenos_de_ejemplo()
         self.celos.cargar_ejemplos()
-        self.registrar_evento(config.EVENTO_SISTEMA, "Sistema iniciado con datos simulados")
+        self.registrar_evento(config.EVENTO_SISTEMA, "Modo demostración iniciado con datos simulados")
         self.registrar_evento(config.EVENTO_CONEXION, "Conectado al broker (simulado)")
         self._publicar(config.TOPICO_CONEXION, "conectado")
 

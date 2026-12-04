@@ -62,13 +62,6 @@ class SistemaMQTT(SimuladorSistema):
         self.balanza = BalanzaRemota(config.DENSIDAD_LECHE, config.MUESTRAS_ESTABILIDAD,
                                      config.TOLERANCIA_ESTABLE_KG)
         self.conectado = False            # Estado de la ESP32 (lo dice su tópico de conexión)
-        self.eventos.clear()              # Los avisos de arranque del simulador no aplican
-        self.mensajes.clear()
-
-        self.registrar_evento(config.EVENTO_SISTEMA,
-                              "Modo ESP32: la vaca 01 y la balanza vienen de Wokwi; "
-                              "las demás vacas son simuladas")
-        self.registrar_evento(config.EVENTO_CONEXION, f"Conectando al broker {self.cliente.broker}...")
         self.cliente.conectar()
 
         # Qué hacer con cada tópico que llega (un diccionario en vez de una
@@ -81,6 +74,14 @@ class SistemaMQTT(SimuladorSistema):
             config.TOPICO_REGISTRO: self._al_recibir_ordeno,
             config.TOPICO_RESPUESTA: self._al_recibir_respuesta,
         }
+
+    def _arrancar(self):
+        """Sin datos de ejemplo: el historial empieza vacío y se llena con
+        los ordeños y episodios reales de la ESP32."""
+        self.registrar_evento(config.EVENTO_SISTEMA,
+                              "Modo ESP32: la vaca 01 y la balanza vienen de Wokwi; "
+                              "las demás vacas tienen collar simulado")
+        self.registrar_evento(config.EVENTO_CONEXION, f"Conectando al broker {self.cliente.broker}...")
 
     def _vaca_esp32(self):
         return self.buscar_vaca(config.VACA_ESP32)

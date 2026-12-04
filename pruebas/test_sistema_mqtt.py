@@ -217,3 +217,11 @@ def test_si_el_csv_no_se_puede_escribir_el_ordeno_no_se_pierde(sistema, monkeypa
     sistema.avanzar(0.5)
     assert sistema.registros[-1]["litros"] == 7.77
     assert any(not ok and "Excel" in texto for texto, ok in sistema.tomar_avisos())
+
+
+def test_el_modo_esp32_arranca_sin_datos_de_ejemplo(sistema):
+    """Con la ESP32 real, ordeños y episodios inventados confundirían al ganadero."""
+    from modelo.simulador import SimuladorSistema
+    assert sistema.registros == [] and sistema.celos.episodios == []
+    demostracion = SimuladorSistema()
+    assert demostracion.registros and demostracion.celos.episodios
