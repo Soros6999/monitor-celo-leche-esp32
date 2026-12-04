@@ -84,9 +84,9 @@ class Vaca:
 
         Al caminar, el collar se mueve sobre todo de arriba abajo; por eso el
         movimiento va casi vertical (inclinación entre 0.7 y 1) y su tamaño
-        varía alrededor de la intensidad elegida (entre 40 % y 160 %).
+        varía alrededor de la intensidad elegida (config.VARIACION_MUESTRA).
         """
-        extra = self._movimiento_efectivo(tiempo, espontaneos) * random.uniform(0.4, 1.6)
+        extra = self._movimiento_efectivo(tiempo, espontaneos) * random.uniform(*config.VARIACION_MUESTRA)
         angulo = random.uniform(0, 2 * math.pi)
         inclinacion = random.choice((-1, 1)) * random.uniform(0.7, 1.0)
         horizontal = math.sqrt(1 - inclinacion ** 2)

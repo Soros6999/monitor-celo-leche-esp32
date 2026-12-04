@@ -74,7 +74,7 @@ MODO_ESCENARIO = "escenario"
 # Comportamientos de la vaca: (nombre visible, movimiento extra en g, descripción)
 COMPORTAMIENTOS = {
     "reposo": ("Reposo", 0.06, "Pastando o echada: movimiento normal"),
-    "inquieta": ("Inquieta", 0.105, "Se mueve más de lo normal"),
+    "inquieta": ("Inquieta", 0.10, "Se mueve más de lo normal"),
     "celo": ("En celo", 0.20, "Monta, camina y se agita mucho más"),
 }
 MOVIMIENTO_MAXIMO = 0.30          # Tope del deslizador de ajuste fino (g)
@@ -99,6 +99,13 @@ INTENSIDAD_PICO_G = (0.22, 0.30)
 DURACION_SUSTO_S = 0.75           # Botón «Provocar un susto» y escenario
 INTENSIDAD_SUSTO_G = 0.28
 VARIACION_LENTA = 0.08            # ±8 % de variación lenta del movimiento
+# Cada muestra varía alrededor del movimiento elegido. Con la ventana de 5 s
+# se promedian la mitad de muestras que con 10 s: el rango se angosta en la
+# proporción 1/√2 (antes 0.4 a 1.6) para que el promedio varíe lo mismo. Si
+# no, una vaca «Inquieta» a veces llegaba a «Posible celo» (falsa alarma).
+# Por lo mismo, «Inquieta» bajó de 0.105 a 0.10 g: queda en la mitad de la
+# zona amarilla, lejos de los dos umbrales.
+VARIACION_MUESTRA = (0.58, 1.42)
 
 # Escenario de demostración: se ejecuta UNA vez, fase por fase.
 # (nombre, comportamiento, duración en segundos simulados, descripción)

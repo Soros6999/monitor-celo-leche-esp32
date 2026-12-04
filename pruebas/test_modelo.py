@@ -125,3 +125,18 @@ def test_validar_decimal_revisa_el_valor_ya_redondeado():
     assert validar_decimal("1.504", 1.5, 5, incluir_minimo=False)[1] is None
     assert validar_decimal("1.504", 1.5, 5, incluir_minimo=False, decimales=2)[1]
     assert validar_decimal("1.506", 1.5, 5, incluir_minimo=False, decimales=2) == (1.51, None)
+
+
+def test_una_vaca_inquieta_no_da_falsas_alarmas_de_celo():
+    """Inquieta debe quedarse en Actividad alta, aun con la ventana corta de 5 s."""
+    for semilla in range(5):
+        random.seed(semilla)
+        s = SimuladorSistema()
+        s.avanzar(config.SEGUNDOS_CALIBRACION + 5)
+        s.fijar_comportamiento("inquieta")
+        estados = set()
+        for _ in range(600):                          # 5 minutos
+            s.avanzar(0.5)
+            estados.add(s.vaca.monitor.estado)
+        assert config.ESTADO_CELO not in estados
+        assert config.ESTADO_ALTA in estados
