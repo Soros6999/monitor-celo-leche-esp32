@@ -12,6 +12,7 @@
 
 import flet as ft
 import config
+from componentes.marca import icono_marca
 
 
 class PantallaInicio:
@@ -26,7 +27,7 @@ class PantallaInicio:
                 tight=True, spacing=24, scroll=ft.ScrollMode.AUTO,
                 horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=[
-                    ft.Icon(ft.Icons.AGRICULTURE, color=config.ACENTO, size=56),
+                    icono_marca(96),
                     ft.Column(spacing=2, horizontal_alignment=ft.CrossAxisAlignment.CENTER, controls=[
                         ft.Text(config.TITULO_APP, size=34, weight=ft.FontWeight.BOLD, color=config.TEXTO),
                         ft.Text(config.SUBTITULO_APP, size=16, color=config.ACENTO),

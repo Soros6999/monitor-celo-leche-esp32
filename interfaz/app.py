@@ -16,6 +16,7 @@ from modelo.simulador import SimuladorSistema
 from componentes.barra_estado import BarraEstado
 from componentes.alarma import BannerAlarma
 from componentes.escenario import FranjaEscenario
+from componentes.marca import icono_marca
 from vistas.rebano import VistaRebano
 from vistas.vaca import VistaVaca
 from vistas.leche import VistaLeche
@@ -254,7 +255,7 @@ class AplicacionMonitor:
                 horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                 spacing=4,
                 controls=[
-                    ft.Icon(ft.Icons.AGRICULTURE, color=config.ACENTO, size=40),
+                    icono_marca(56),
                     ft.Text(config.TITULO_APP, size=22, weight=ft.FontWeight.BOLD,
                             color=config.TEXTO, text_align=ft.TextAlign.CENTER),
                     ft.Text(config.SUBTITULO_APP, size=11, color=config.TEXTO_SEC),

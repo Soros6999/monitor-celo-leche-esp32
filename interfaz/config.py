@@ -10,6 +10,8 @@ import os
 # ---------------------------------------------------------------
 TITULO_APP = "Vaquita"                          # Nombre del producto
 SUBTITULO_APP = "Detección de celo y control de ordeño"   # Lema: dice qué hace
+# Ícono de la marca (logo de la vaca sobre fondo verde)
+RUTA_ICONO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "icono.png")
 ANCHO_VENTANA = 1280
 ALTO_VENTANA = 800
 ANCHO_MINIMO = 380        # Permite verla en formato celular
