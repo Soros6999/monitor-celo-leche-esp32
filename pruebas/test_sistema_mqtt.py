@@ -164,3 +164,20 @@ def test_leche_muestra_la_estabilidad_que_decide_la_esp32(sistema):
     vista = VistaLeche()
     vista.actualizar(sistema.estado())
     assert vista.texto_regla.value.endswith("Ahora: estable")
+
+
+@pytest.mark.parametrize("responder", [
+    lambda s: s.responder_alerta("confirmar", "01"),
+    lambda s: s.responder_alerta("falsa", "01"),
+    lambda s: s.posponer_alerta("01"),
+])
+def test_responder_la_alerta_de_la_esp32_calla_su_buzzer(sistema, responder):
+    evaluar(sistema, 0.06, 0.02, "CELO_PROBABLE")
+    responder(sistema)
+    assert sistema.cliente.publicados[-1] == (config.TOPICO_CMD_BUZZER, "silenciar")
+
+
+def test_responder_la_alerta_de_una_vaca_simulada_no_toca_el_buzzer_real(sistema):
+    sistema.registrar_vaca("Lola")
+    sistema.posponer_alerta("02")
+    assert (config.TOPICO_CMD_BUZZER, "silenciar") not in sistema.cliente.publicados

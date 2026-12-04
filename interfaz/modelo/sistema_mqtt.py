@@ -11,6 +11,7 @@
 #     - avanzar():          primero procesa los mensajes que llegaron por MQTT;
 #     - ejecutar_comando(): los comandos de la ESP32 se PUBLICAN de verdad;
 #     - registrar_ordeno(): el botón de la interfaz le pide el registro a la ESP32;
+#     - responder_alerta() y posponer_alerta(): además callan el buzzer de la ESP32;
 #     - _publicar_peso():   no hace nada, el peso lo publica la ESP32.
 #   La vaca 01 se cambia por una VacaRemota y la balanza por una
 #   BalanzaRemota (modelo/remotos.py), que reciben los datos en vez de simularlos.
@@ -222,6 +223,26 @@ class SistemaMQTT(SimuladorSistema):
     def registrar_ordeno(self, origen="pulsador", vaca=None):
         """El botón de la interfaz «presiona» el pulsador de la ESP32."""
         return self._enviar_a_esp32(config.TOPICO_CMD_REGISTRAR, "1")
+
+    # ---------- Alertas: responderlas también calla el buzzer real ----------
+    def responder_alerta(self, respuesta, identificador=None):
+        super().responder_alerta(respuesta, identificador)
+        self._silenciar_buzzer_esp32(identificador)
+
+    def posponer_alerta(self, identificador=None):
+        super().posponer_alerta(identificador)
+        self._silenciar_buzzer_esp32(identificador)
+
+    def _silenciar_buzzer_esp32(self, identificador):
+        """El buzzer físico solo suena por la vaca de la ESP32. Si la alerta que
+        se respondió es de ella, se le pide a la ESP32 que lo calle; si no, el
+        ganadero creería que la atendió y el buzzer seguiría sonando."""
+        vaca = self.buscar_vaca(identificador) or self.vaca
+        if not vaca.remota:
+            return
+        ok, texto = self._enviar_a_esp32(config.TOPICO_CMD_BUZZER, "silenciar")
+        if not ok:
+            self.avisos.append((texto, False))
 
     # =============================================================
     # Lo que no aplica con una ESP32 real
